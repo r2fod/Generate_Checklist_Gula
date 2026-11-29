@@ -8,6 +8,7 @@ Una entrada nueva va **arriba de "Lo hecho"**, corta y con el porqué.
 
 ## Lo hecho
 
+- **Alquileres por evento**. Checklist y formulario proponen furgoneta y generador en producción, y segundo camión en bodas con más de 80 invitados. La recogida automática se crea al elegir el alquiler. Las preguntas nuevas preservan el paso de los borradores antiguos.
 - **Calendario móvil: un apunte de varios días sale en cada día que cubre**
   (`SemanaEnLista`, `Calendario.jsx`): antes la lista bajo cada semana lo mostraba solo el
   primer día y el segundo parecía vacío ("Producción On" de dos días). Los días siguientes
