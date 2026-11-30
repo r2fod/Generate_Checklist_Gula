@@ -1121,7 +1121,7 @@ export function resumirEnvio(enviadas = {}) {
 // salía con el cóctel, las sillas y la gente de la boda anterior, y esas respuestas se
 // mandaban con ella ("ya no hace las preguntas correctas según el tipo", el dueño).
 export function respuestasAlElegir(evento, borrador = {}, eventoDelBorrador = null) {
-  const base = evento.nombre === eventoDelBorrador ? borrador : {};
+  const base = (evento.eventoDestino ?? evento.nombre) === eventoDelBorrador ? borrador : {};
   return {
     ...base,
     ...respuestasAlDia(evento.respuestasPrevias || {}),

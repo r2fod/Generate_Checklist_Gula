@@ -326,6 +326,13 @@ export default function Formulario({ codigo }) {
     });
   }, [codigo]);
 
+  const nombreActual = eventoDestino
+    ? proximos?.find(e => (e.eventoDestino ?? e.nombre) === eventoDestino)?.nombre
+    : null;
+  useEffect(() => {
+    if (nombreActual) setRespuestas(r => r.nombre === nombreActual ? r : { ...r, nombre: nombreActual });
+  }, [nombreActual]);
+
   // Antes aquí se cambiaba el manifiesto en caliente, porque el formulario compartía
   // dirección con la checklist. No servía de nada: los dos manifiestos tenían el mismo
   // ámbito, y para el navegador dos manifiestos con el mismo ámbito son la MISMA app —
@@ -559,12 +566,13 @@ export default function Formulario({ codigo }) {
             // Ya se le mandó algo desde este móvil: se distingue de un vistazo, sin
             // tener que abrirlo. No lo saca de la lista —puede hacer falta mandarle
             // una corrección o un dato más—, solo dice que ya tiene algo enviado.
-            const enviado = buscarEnvioPorNombre(mios, e.nombre, e.fecha);
+            const destino = e.eventoDestino ?? e.nombre;
+            const enviado = buscarEnvioPorNombre(mios, destino, e.fecha);
             // Separador entre "por configurar" y "ya configurados": solo si hay
             // mezcla de los dos (primerConfiguradoIdx > 0, y no -1).
             const esInicioDeConfigurados = i === primerConfiguradoIdx && primerConfiguradoIdx > 0;
             return (
-              <Fragment key={e.nombre}>
+              <Fragment key={destino}>
                 {esInicioDeConfigurados && (
                   <div className="form-separador-eventos" role="separator">Ya configurados</div>
                 )}
@@ -579,8 +587,8 @@ export default function Formulario({ codigo }) {
                   // todo de cero otra vez. Lo del borrador, solo si es este mismo
                   // evento (respuestasAlElegir): el de otro no se arrastra.
                   setRespuestas(r => respuestasAlElegir(e, r, eventoDestino));
-                  if (e.nombre !== eventoDestino) setEnvioId("");
-                  setEventoDestino(e.nombre);
+                  if (destino !== eventoDestino) setEnvioId("");
+                  setEventoDestino(destino);
                   setPasoGuardado(null);
                   setPaso(0);
                 }}
@@ -647,7 +655,7 @@ export default function Formulario({ codigo }) {
   if (paso >= preguntas.length) {
     const falta = respuestasQueFaltan(respuestas);
     const sinContestar = (pr) => respuestas[pr.id] === undefined || respuestas[pr.id] === null;
-    const yaMandado = buscarEnvioPorNombre(mios, respuestas.nombre || eventoDestino, respuestas.fecha);
+    const yaMandado = buscarEnvioPorNombre(mios, eventoDestino || respuestas.nombre, respuestas.fecha);
     const enviar = async () => {
       setEnviando(true); setError("");
       try {
@@ -693,7 +701,7 @@ export default function Formulario({ codigo }) {
         </div>
         <h1 className="form-titulo">¿Está todo bien?</h1>
         {eventoDestino
-          ? <p className="form-nota">Son datos para <strong>{eventoDestino}</strong>.</p>
+          ? <p className="form-nota">Son datos para <strong>{nombreActual || respuestas.nombre || eventoDestino}</strong>.</p>
           : <p className="form-nota">Se creará un evento nuevo.</p>}
         {envioId && <p className="form-nota">Esto cambia lo que ya mandaste, no manda otro aparte.</p>}
 

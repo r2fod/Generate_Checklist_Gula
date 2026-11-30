@@ -945,7 +945,7 @@ async function main() {
       await page.waitForTimeout(1800);
       const m = await page.evaluate(() => {
         const caja = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().width) : 0; };
-        return { wrapper: caja(".app-wrapper"), lista: caja(".checklist-main") };
+        return { wrapper: caja(".app-wrapper"), lista: caja(".checklist-main"), lateral: caja(".config-sidebar") };
       });
       await ctx.close();
       return m;
@@ -956,11 +956,11 @@ async function main() {
       `el contenedor crece con la ventana: 1280→${a1280.wrapper}px, 1600→${a1600.wrapper}px, 1920→${a1920.wrapper}px`);
     ok(a1920.lista > 1150,
       `y la lista aprovecha el ancho en un monitor grande: ${a1920.lista}px (antes se plantaba en 868)`);
-    // El tope existe a propósito: sin él una fila mide 2400px en un monitor muy ancho y
-    // el nombre queda en una punta y su cantidad en la otra.
-    const a2560 = await mideAncho(2560);
-    ok(a2560.wrapper === a1920.wrapper && a2560.wrapper <= 1800,
-      `pero no crece sin freno: a 2560px se queda en los mismos ${a2560.wrapper}px`);
+    const a2320 = await mideAncho(2320), a2560 = await mideAncho(2560);
+    ok(a2320.wrapper > a1920.wrapper && a2320.wrapper >= 2320 * 0.94,
+      `en una ventana de 2320px la Checklist aprovecha ${a2320.wrapper}px`);
+    ok(a1920.lateral > a1280.lateral && a2560.wrapper === a2320.wrapper,
+      `el panel lateral gana espacio (${a1280.lateral} → ${a1920.lateral}px) y el conjunto mantiene su tope (${a2560.wrapper}px)`);
   }
 
   // ── Las cifras del resumen caben en una fila en el móvil ────────────────────
