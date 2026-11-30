@@ -1,5 +1,7 @@
 # Historial — lo hecho, con su porqué
 
+- El formulario sigue los cambios de título del calendario sin perder el vínculo con la checklist. Se ajustó la distribución de los avisos en Eventos guardados y se amplió la Checklist en pantallas grandes.
+
 - **Buscador de materiales en checklist y Modo carga**: búsqueda compartida por nombre, con tildes y espacios normalizados. Al buscar se abren las categorías con coincidencias y, al limpiar, vuelve su plegado. Las flechas usan el orden completo y el buscador móvil se mantiene visible mientras tiene foco.
 
 Archivo de consulta, **no de lectura**: busca con `grep -n "palabra" HISTORIAL.md` y lee solo la

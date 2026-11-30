@@ -2299,3 +2299,16 @@ console.log('\n══ El simulado cubre las mismas colecciones que firestore.rul
 }
 
 console.log('\n──────────────────────────────────────────────────────────');
+
+{
+  const { resumirParaOficina } = await import("../formulario/envios.js");
+  const { respuestasAlElegir } = await import("../formulario/preguntas.js");
+  const anterior = "Posible jornada de prueba";
+  const fecha = "2027-10-08";
+  const [evento] = resumirParaOficina({ [anterior]: { fechaEvento: fecha, sinConfigurar: true } }, fecha, [
+    { fecha, titulo: "Jornada confirmada", tipo: "boda", evento: anterior },
+  ]);
+  ok(evento?.nombre === "Jornada confirmada", "BUG evitado: el formulario muestra el título actualizado del apunte");
+  ok(evento?.eventoDestino === anterior, "el envío sigue vinculado a la checklist original");
+  ok(respuestasAlElegir(evento, { notas: "Borrador de prueba" }, anterior).notas === "Borrador de prueba", "el cambio de título conserva el borrador");
+}

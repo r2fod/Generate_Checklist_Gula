@@ -2802,8 +2802,9 @@ export default function App({ onCerrarSesion } = {}) {
   const repetidos = React.useMemo(() => repetidosDe(eventosGuardados), [eventosGuardados]);
   const filaEvento = (n) => (
     <div className="plantilla-row" key={n}>
-      <button className="plantilla-nombre" onClick={() => handleCargarEvento(n)} title={`Abrir el evento "${n}"`}>
-        <CalendarDays size={15} /> {n}
+      <button className="plantilla-nombre plantilla-nombre-evento" onClick={() => handleCargarEvento(n)} title={`Abrir el evento "${n}"`}>
+        <CalendarDays size={15} aria-hidden="true" />
+        <span className="plantilla-titulo-evento">{n}</span>
         {avisosRecogidas.some(a => a.evento === n) && (
           <span className="plantilla-aviso-badge" title="Tiene recogidas/devoluciones pendientes"><Clock size={12} /> {avisosRecogidas.filter(a => a.evento === n).length}</span>
         )}
@@ -3677,7 +3678,7 @@ export default function App({ onCerrarSesion } = {}) {
       {dialogo && <Dialogo config={dialogo} onCerrar={() => setDialogo(null)} />}
       {modalRecalcular && <ModalRecalcular cambios={modalRecalcular} onClose={() => setModalRecalcular(null)} onAplicar={handleAplicarRecalculo} />}
 
-      <div className="app-wrapper">
+      <div className="app-wrapper app-wrapper-checklist">
         <div className={`guardado-indicador ${guardadoFlash ? "is-visible" : ""}`} aria-live="polite"><Check size={14} /> Guardado</div>
         {errorNube && (
           <div className="error-nube" role="alert">

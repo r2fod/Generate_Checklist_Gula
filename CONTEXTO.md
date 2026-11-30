@@ -1,5 +1,7 @@
 # Generate_Checklist_Gula — contexto para retomar
 
+- El formulario muestra el título actual del apunte enlazado y dirige los envíos a la checklist original. En Eventos guardados, los avisos se muestran debajo del nombre. La Checklist usa un contenedor de hasta 2240 px y una columna lateral fluida.
+
 - Checklist y formulario proponen furgoneta y generador en producción, y segundo camión en bodas de más de 80 invitados. Se pueden dejar pendientes. Al elegir un alquiler, Checklist propone la recogida y la devolución.
 
 App interna de **Gula Catering** para montar la checklist de material de cada evento.

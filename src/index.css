@@ -224,15 +224,6 @@ body {
   animation: slideUpFade 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-/* El contenedor sigue al ancho de la ventana en vez de plantarse. Antes se quedaba
-   fijo en 1320px: en un monitor de 1920 sobraban 300px muertos a cada lado y en uno de
-   2560 más de 600, con la lista siempre en los mismos 868px por grande que fuera la
-   pantalla. Ahora crece hasta 1800 y el hueco de los lados se abre con el ancho
-   (clamp), así que al estirar o encoger la ventana el contenido acompaña.
-
-   El tope de 1800 no es pereza: sin él, en un monitor muy ancho una fila mide 2400px y
-   el nombre del concepto queda en una punta y su cantidad en la otra, con medio metro
-   de nada en medio. A partir de ahí el margen sobrante es a propósito. */
 .app-wrapper {
   width: 100%;
   max-width: 1800px;
@@ -243,12 +234,18 @@ body {
   gap: 18px;
 }
 
+/* La checklist aprovecha los monitores anchos con un margen proporcional. */
+.app-wrapper-checklist {
+  max-width: 2240px;
+  padding-inline: clamp(16px, 1.8vw, 36px);
+}
+
 /* Layout de dos columnas en escritorio: configuración fija a la izquierda,
    checklist con scroll propio a la derecha. Aprovecha el ancho sobrante
    que antes quedaba vacío a los lados de una única columna centrada. */
 .main-layout {
   display: grid;
-  grid-template-columns: minmax(320px, 400px) 1fr;
+  grid-template-columns: clamp(320px, 29vw, 500px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -265,7 +262,6 @@ body {
    apretados en dos columnas. */
 @media (min-width: 1500px) {
   .main-layout {
-    grid-template-columns: minmax(360px, 440px) 1fr;
     gap: 24px;
   }
 }
@@ -2382,6 +2378,27 @@ body {
      qué evento era ("Boda Fulanita y Me…"). */
   overflow-wrap: anywhere;
 }
+
+.plantilla-nombre-evento {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 5px 6px;
+}
+
+.plantilla-nombre-evento > span:not(.plantilla-titulo-evento) {
+  grid-column: 2;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-left: 0;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.plantilla-nombre-evento svg { flex-shrink: 0; }
 
 .plantilla-nombre:hover {
   border-color: var(--accent);

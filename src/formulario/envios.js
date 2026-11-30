@@ -109,7 +109,10 @@ export function resumirParaOficina(eventosGuardados = {}, hoy = hoyISO(), apunte
     // respuestas (filtradas) viajan también, para que el formulario se rellene solo
     // en vez de preguntarlo todo de cero en un evento que dice "Ya configurado".
     .map(([nombre, e]) => {
-      const base = { nombre, fecha: e?.fechaEvento || "", sitio: e?.ubicacion || "", tipo: e?.evento || "boda", configurado: !e?.sinConfigurar };
+      const enlazados = (apuntes ?? []).filter(a => a?.evento === nombre);
+      const apunte = enlazados.find(a => a.fecha === e?.fechaEvento) ?? (enlazados.length === 1 ? enlazados[0] : null);
+      const titulo = apunte?.titulo || nombre;
+      const base = { nombre: titulo, ...(titulo === nombre ? {} : { eventoDestino: nombre }), fecha: e?.fechaEvento || "", sitio: e?.ubicacion || "", tipo: e?.evento || "boda", configurado: !e?.sinConfigurar };
       // Estas decisiones pueden cambiar también en Checklist. Solo viajan las
       // opciones cerradas del formulario: ni las fechas ni las notas de la reserva.
       const decisiones = {};
