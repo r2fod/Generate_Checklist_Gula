@@ -245,7 +245,7 @@ body {
    que antes quedaba vacío a los lados de una única columna centrada. */
 .main-layout {
   display: grid;
-  grid-template-columns: clamp(320px, 29vw, 500px) minmax(0, 1fr);
+  grid-template-columns: clamp(400px, 29vw, 500px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
