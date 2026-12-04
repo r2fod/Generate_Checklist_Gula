@@ -9,9 +9,8 @@
 //   · version.json → SOLO red, nunca caché. Es el fichero que sirve para detectar que
 //     hay una versión nueva: si se cacheara, dejaría de detectarla. Sin conexión falla
 //     y la app se lo calla, que es lo que queremos.
-//   · index.html → primero la red y, si no hay, la copia guardada. Así con cobertura
-//     siempre se coge el HTML nuevo (que es justo lo que apunta al bundle nuevo) y sin
-//     cobertura se abre igual.
+//   · index.html → primero la red. Sin conexión o ante un error del servidor,
+//     se usa la copia guardada si existe.
 //   · /assets/... → primero la caché. Llevan hash en el nombre, así que el contenido de
 //     un fichero concreto NUNCA cambia: si está guardado, es válido para siempre.
 //   · todo lo demás (Firebase, Google...) → se deja pasar sin tocarlo.
@@ -155,6 +154,14 @@ const guardar = async (req, res) => {
   return res;
 };
 
+async function navegar(request, url) {
+  const res = await fetch(request)
+    .then(res => res.status < 500 ? guardar(request, res) : res)
+    .catch(() => null);
+  if (res && res.status < 500) return res;
+  return (await caches.match(request)) || (await caches.match(suIndice(url))) || res || Response.error();
+}
+
 self.addEventListener("fetch", (e) => {
   const { request } = e;
   if (request.method !== "GET") return;
@@ -174,11 +181,7 @@ self.addEventListener("fetch", (e) => {
 
   // El documento: red primero, caché de respaldo
   if (request.mode === "navigate" || url.pathname.endsWith("/index.html") || url.pathname.endsWith("/")) {
-    e.respondWith(
-      fetch(request)
-        .then((res) => guardar(request, res))
-        .catch(async () => (await caches.match(request)) || (await caches.match(suIndice(url))) || Response.error()),
-    );
+    e.respondWith(navegar(request, url));
     return;
   }
 
