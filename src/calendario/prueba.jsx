@@ -16,8 +16,6 @@ import Calendario from "./Calendario.jsx";
 import Equipo from "./Equipo.jsx";
 import Compartir from "./Compartir.jsx";
 import Ratios from "./Ratios.jsx";
-import Traer from "./Traer.jsx";
-import Limpiar from "./Limpiar.jsx";
 import Ajustes from "./Ajustes.jsx";
 import { saneaLista, saneaEquipo, aISO, checklistsPorCrear } from "./apuntes.js";
 import { leerRatios, ponRatios } from "../personal.js";
@@ -187,9 +185,8 @@ function Banco() {
             </button>
           </div>
         )}
-        <Ajustes apuntes={apuntes} abiertosAlEntrar={!new URLSearchParams(window.location.search).get("cerrados")}>
-        <Traer apuntes={apuntes} onTraer={(lista) => setApuntes(saneaLista(lista))} />
-        <Limpiar apuntes={apuntes} onCambiar={(lista) => setApuntes(saneaLista(lista))} />
+        <Ajustes apuntes={apuntes} onTraer={(lista) => setApuntes(saneaLista(lista))}
+          abiertosAlEntrar={!new URLSearchParams(window.location.search).get("cerrados")}>
         <Compartir codigos={CODIGOS_DEMO} href={window.location.href} />
         <Equipo equipo={equipo} onCambiar={(e) => setEquipo(saneaEquipo(e))} />
         <Ratios ratios={ratios} onCambiar={(r) => setRatios(ponRatios(r))} />

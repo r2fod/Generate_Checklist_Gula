@@ -1298,6 +1298,35 @@ console.log("\n══ Limpiar el calendario: qué sobra tras las importaciones �
     "el 31 de enero no tiene «mismo día» en febrero: no se inventa pareja");
   ok(sugerenciasDeLimpieza([]).length === 0 && sugerenciasDeLimpieza(null).length === 0, "sin apuntes, nada que limpiar");
 
+  const candidatos = [
+    { id: "origen", fecha: "2027-01-03", titulo: "Boda Zeta", tipo: "boda" },
+    { id: "primero", fecha: "2027-02-03", titulo: "Posible Boda Zeta", tipo: "boda" },
+    { id: "segundo", fecha: "2027-02-03", titulo: "Boda Zeta", tipo: "boda" },
+  ];
+  // El posible de febrero ya se agrupa con su confirmado antes de cruzar los meses.
+  assert.deepEqual(sugerenciasDeLimpieza(candidatos).map(g => [g.clase, g.queda, g.quitar]), [
+    ["posible", "segundo", ["primero"]],
+  ]);
+  const elegibles = [
+    candidatos[0],
+    { ...candidatos[1], titulo: "Boda Zeta Norte" },
+    { ...candidatos[2], titulo: "Boda Zeta Sur" },
+  ];
+  assert.deepEqual(sugerenciasDeLimpieza(elegibles).map(g => [g.clase, g.queda, g.quitar]), [
+    ["mes", "primero", ["origen"]],
+  ]);
+
+  let lecturasFecha = 0;
+  const muchasFechas = Array.from({ length: 60 }, (_, i) => {
+    const fecha = `2027-0${1 + Math.floor(i / 20)}-${String(1 + i % 20).padStart(2, "0")}`;
+    return {
+      id: `ejemplo-${i}`, titulo: `Evento ficticio serie ${i} código`, tipo: "boda",
+      get fecha() { lecturasFecha++; return fecha; },
+    };
+  });
+  ok(sugerenciasDeLimpieza(muchasFechas).length === 0 && lecturasFecha < muchasFechas.length * 20,
+    "BUG evitado: para sugerir limpieza no se vuelven a recorrer todas las fechas por cada apunte");
+
   // "Mira por si en calendario también están repetidos" (el dueño): el título de la hoja
   // y el escrito a mano no eran iguales letra a letra, y el mismo evento estaba también
   // al día siguiente. Mismo criterio que el archivo de checklists (repetidos.js).

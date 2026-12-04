@@ -1005,6 +1005,118 @@ console.log("\n══ Borrar un evento ══");
     `y desaparece de los próximos que ve la oficina → ${JSON.stringify(paraOficina)}`);
 }
 
+console.log("\n══ Reintentos del archivo por evento ══");
+{
+  almacen.clear(); limpiarPrevios();
+  const nombreA = "Evento de prueba A", nombreB = "Evento de prueba B", nombreC = "Evento de prueba C";
+  const ruta = nombre => "indice/" + N.idDeNombreEvento(nombre);
+  const paxRemoto = nombre => JSON.parse(almacen.get(ruta(nombre))?.estado || "null")?.pax;
+  const intentos = [];
+  const fallan = new Set([ruta(nombreA)]);
+  const errorSimulado = new Error("Fallo de escritura simulado");
+  let esperaEscritura = null;
+  const fsControlado = {
+    ...fakeFs,
+    async setDoc(ref, datos) {
+      intentos.push(ref.ruta);
+      if (fallan.has(ref.ruta)) throw errorSimulado;
+      if (esperaEscritura && ref.ruta === ruta(nombreA)) {
+        const espera = esperaEscritura;
+        esperaEscritura = null;
+        espera.inicio.resolve();
+        await espera.fin.promise;
+      }
+      return fakeFs.setDoc(ref, datos);
+    },
+    async deleteDoc(ref) {
+      intentos.push(ref.ruta);
+      if (fallan.has(ref.ruta)) throw errorSimulado;
+      return fakeFs.deleteDoc(ref);
+    },
+  };
+  ponConexionDePruebas({ db: fakeDb, fs: fsControlado });
+  try {
+    let aviso = null;
+    const cola = N.crearColaArchivo(e => { aviso = e; }, () => { aviso = null; });
+    const tienePendiente = nombre => cola.cambiosRemotos([{ nombre }]).length === 0;
+    const a = { [nombreA]: ev(20) };
+    const b = { [nombreB]: ev(40) };
+    const c = { [nombreC]: ev(60) };
+
+    await cola.guardar({}, a);
+    await N.sincronizarArchivoNube({}, c);
+    await cola.guardar({ ...a, ...c }, { ...a, ...b, ...c });
+    ok(tienePendiente(nombreA) && !tienePendiente(nombreB) && paxRemoto(nombreB) === 40 && aviso === errorSimulado,
+      "BUG evitado: un guardado exitoso posterior no descarta el fallo anterior");
+    ok(!tienePendiente(nombreC) && intentos.filter(r => r === ruta(nombreC)).length === 1,
+      "los cambios de otra persona se reciben sin reescribirlos al reintentar");
+
+    const recibidos = [];
+    const dejarDeEscuchar = N.suscribirArchivoNube(({ cambios }) => recibidos.push(...cola.cambiosRemotos(cambios)));
+    try {
+      await Promise.resolve();
+      const guardarRemoto = (nombre, pax) => fakeFs.setDoc(fakeFs.doc(fakeDb, ruta(nombre)), {
+        nombre, estado: JSON.stringify(ev(pax)), actualizado: Date.now(),
+      });
+      await guardarRemoto(nombreA, 10);
+      await guardarRemoto(nombreC, 65);
+      ok(!recibidos.some(cambio => cambio.nombre === nombreA)
+        && recibidos.some(cambio => cambio.nombre === nombreC && cambio.estado.pax === 65),
+      "BUG evitado: un aviso remoto del evento pendiente no pisa su edición local y llegan los demás cambios");
+    } finally {
+      dejarDeEscuchar();
+    }
+
+    fallan.clear();
+    await cola.reintentar();
+    ok(paxRemoto(nombreA) === 20 && !tienePendiente(nombreA) && aviso === null,
+      "el primer evento pendiente llega al recuperar la conexión");
+
+    fallan.add(ruta(nombreA));
+    const bEditado = { [nombreB]: ev(45) };
+    await cola.guardar({ ...a, ...b, ...c }, { ...bEditado, ...c });
+    ok(tienePendiente(nombreA) && !tienePendiente(nombreB) && paxRemoto(nombreB) === 45,
+      "en un fallo parcial solo queda pendiente el borrado fallido");
+    const bAjeno = { [nombreB]: ev(50) };
+    await N.sincronizarArchivoNube(bEditado, bAjeno);
+    fallan.clear();
+    await cola.reintentar();
+    ok(paxRemoto(nombreA) === undefined && paxRemoto(nombreB) === 50,
+      "reintentar el borrado conserva la modificación remota del evento ya confirmado");
+
+    const esperando = { inicio: Promise.withResolvers(), fin: Promise.withResolvers() };
+    esperaEscritura = esperando;
+    const vieja = cola.guardar({}, a);
+    await esperando.inicio.promise;
+    await cola.guardar(a, { ...a, ...b });
+    ok(paxRemoto(nombreB) === 40 && tienePendiente(nombreA),
+      "un guardado a la espera de la red no bloquea la escritura de otro evento");
+    await cola.guardar({ ...a, ...b }, b);
+    esperando.fin.reject(errorSimulado);
+    await vieja;
+    await cola.reintentar();
+    ok(paxRemoto(nombreA) === undefined && !tienePendiente(nombreA) && aviso === null,
+      "el fallo tardío de una versión anterior no resucita un evento borrado");
+
+    const otraEspera = { inicio: Promise.withResolvers(), fin: Promise.withResolvers() };
+    esperaEscritura = otraEspera;
+    const aPendiente = cola.guardar({}, a);
+    await otraEspera.inicio.promise;
+    fallan.add(ruta(nombreA));
+    const aEditado = { [nombreA]: ev(25) };
+    await cola.guardar(a, aEditado);
+    otraEspera.fin.resolve();
+    await aPendiente;
+    ok(tienePendiente(nombreA) && aviso === errorSimulado,
+      "el éxito tardío de una versión anterior no confirma la versión nueva");
+    fallan.clear();
+    await cola.reintentar();
+    ok(paxRemoto(nombreA) === 25, "el reintento envía la última versión local del evento");
+  } finally {
+    ponConexionDePruebas({ db: fakeDb, fs: fakeFs });
+  }
+}
+
 // "configurado" viaja en la lista corta, para que el formulario distinga los
 // eventos que el calendario creó en blanco (sinConfigurar) de los que ya tienen
 // datos de verdad — sin depender de si ESTE móvil mandó algo antes (eso es aparte,

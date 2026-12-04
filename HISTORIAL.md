@@ -10,6 +10,8 @@ Una entrada nueva va **arriba de "Lo hecho"**, corta y con el porqué.
 
 ## Lo hecho
 
+- **Guardado, formulario y calendario**. Confirmar un evento ya no cancela otro guardado pendiente. Al corregir un envío, el autoguardado deja eliminada la copia de trabajo. La app instalada usa su copia ante un 5xx y el contador de Ajustes comparte las sugerencias de limpieza con el panel.
+
 - **Alquileres por evento**. Checklist y formulario proponen furgoneta y generador en producción, y segundo camión en bodas con más de 80 invitados. La recogida automática se crea al elegir el alquiler. Las preguntas nuevas preservan el paso de los borradores antiguos.
 
 - **Calendario: la auditoría E1 de PLAN_MEJORAS**, revisada el 26/10 (los cinco vivos):

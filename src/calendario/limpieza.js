@@ -82,6 +82,13 @@ function mesDeAlLado(iso, n) {
 export function sugerenciasDeLimpieza(apuntes) {
   const eventos = (Array.isArray(apuntes) ? apuntes : []).filter(a => a && esTipoEvento(a.tipo));
   const info = new Map(eventos.map(a => [a.id, nucleoDeTitulo(a.titulo)]));
+  // Solo interesa la fecha de inicio. Cada lista conserva el orden de entrada,
+  // que decide qué candidato se elige si coinciden varios.
+  const porFecha = new Map();
+  for (const a of eventos) {
+    if (!porFecha.has(a.fecha)) porFecha.set(a.fecha, []);
+    porFecha.get(a.fecha).push(a);
+  }
   const grupos = [];
   const usados = new Set();
   const quitables = (lista) => lista.filter(a => !conTrabajo(a)).map(a => a.id);
@@ -90,9 +97,17 @@ export function sugerenciasDeLimpieza(apuntes) {
   // mira la regla de abajo)
   const mismoEvento = (a, b) => info.get(a.id).tentativo === info.get(b.id).tentativo && mismoTitulo(a.titulo, b.titulo);
   const juntos = [];
+  const juntosPorFecha = new Map();
   for (const a of eventos) {
-    const grupo = juntos.find(g => g[0].fecha === a.fecha && g.some(x => mismoEvento(x, a)));
-    if (grupo) grupo.push(a); else juntos.push([a]);
+    if (!juntosPorFecha.has(a.fecha)) juntosPorFecha.set(a.fecha, []);
+    const delDia = juntosPorFecha.get(a.fecha);
+    const grupo = delDia.find(g => g.some(x => mismoEvento(x, a)));
+    if (grupo) grupo.push(a);
+    else {
+      const nuevo = [a];
+      delDia.push(nuevo);
+      juntos.push(nuevo);
+    }
   }
   for (const lista of juntos) {
     if (lista.length < 2) continue;
@@ -104,7 +119,7 @@ export function sugerenciasDeLimpieza(apuntes) {
   // 2. "Posible X" que ya está confirmado como "X" el mismo día
   for (const p of eventos) {
     if (usados.has(p.id) || !info.get(p.id).tentativo) continue;
-    const confirmado = eventos.find(c => c.id !== p.id && c.fecha === p.fecha
+    const confirmado = porFecha.get(p.fecha).find(c => c.id !== p.id
       && !info.get(c.id).tentativo && mismoTitulo(c.titulo, p.titulo));
     if (!confirmado) continue;
     grupos.push({ clase: "posible", apuntes: [confirmado, p], queda: confirmado.id, quitar: quitables([p]) });
@@ -120,7 +135,7 @@ export function sugerenciasDeLimpieza(apuntes) {
     const siguiente = mesDeAlLado(a.fecha, 1);
     if (!siguiente) continue;
     const iso = aISO(siguiente);
-    const b = eventos.find(x => !usados.has(x.id) && x.fecha === iso && mismoTitulo(x.titulo, a.titulo));
+    const b = porFecha.get(iso)?.find(x => !usados.has(x.id) && mismoTitulo(x.titulo, a.titulo));
     if (!b) continue;
     const dia = aFecha(a.fecha).getDate();
     const sobra = dia <= 13 ? a : dia >= 22 ? b : null;
@@ -142,10 +157,11 @@ export function sugerenciasDeLimpieza(apuntes) {
   const enDia = new Set();
   const deUnDia = (a) => a.tipo !== "produccion" && !a.hasta && !sobran.has(a.id) && !enDia.has(a.id);
   const diaMas = (iso, n) => { const f = aFecha(iso); return aISO(new Date(f.getFullYear(), f.getMonth(), f.getDate() + n)); };
-  const hayIgual = (a, iso) => eventos.some(x => x.id !== a.id && x.fecha === iso && mismoEvento(a, x));
+  const hayIgual = (a, iso) => porFecha.get(iso)?.some(x => x.id !== a.id && mismoEvento(a, x));
   for (const a of eventos) {
     if (!deUnDia(a)) continue;
-    const b = eventos.find(x => deUnDia(x) && x.fecha === diaMas(a.fecha, 1) && mismoEvento(a, x));
+    const siguiente = diaMas(a.fecha, 1);
+    const b = porFecha.get(siguiente)?.find(x => deUnDia(x) && mismoEvento(a, x));
     if (!b) continue;
     if ((conTrabajo(a) && conTrabajo(b)) || hayIgual(a, diaMas(a.fecha, -1)) || hayIgual(b, diaMas(b.fecha, 1))) continue;
     grupos.push({ clase: "dia", apuntes: [a, b], queda: null, quitar: [] });

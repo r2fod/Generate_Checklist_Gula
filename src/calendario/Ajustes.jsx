@@ -12,16 +12,19 @@
 import { Children, useMemo, useState } from "react";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { sugerenciasDeLimpieza } from "./limpieza.js";
+import Traer from "./Traer.jsx";
+import Limpiar from "./Limpiar.jsx";
 
-export default function Ajustes({ apuntes, conLimpiar = true, abiertosAlEntrar = false, children }) {
+export default function Ajustes({ apuntes, onTraer, abiertosAlEntrar = false, children }) {
   const [abiertos, setAbiertos] = useState(abiertosAlEntrar);
-  // Lo que hay por limpiar se dice en el botón: dentro de un panel cerrado no se vería
-  const porLimpiar = useMemo(
-    () => (conLimpiar && apuntes?.length ? sugerenciasDeLimpieza(apuntes).length : 0),
+  const conLimpiar = !!onTraer;
+  // El contador y la lista comparten las mismas sugerencias, aunque el panel esté plegado.
+  const sugerencias = useMemo(
+    () => (conLimpiar ? sugerenciasDeLimpieza(apuntes) : []),
     [apuntes, conLimpiar],
   );
   // Desde un enlace de solo mirar no hay ningún ajuste: ni botón que no abre nada
-  if (!Children.toArray(children).length) return null;
+  if (!conLimpiar && !Children.toArray(children).length) return null;
   return (
     <div className={`cal-ajustes-bloque${abiertos ? " es-abierto" : ""}`}>
       {/* Con la cabecera de los plegables (.cal-ratios-cab) pero SIN ser uno: las
@@ -31,12 +34,16 @@ export default function Ajustes({ apuntes, conLimpiar = true, abiertosAlEntrar =
           <SlidersHorizontal size={16} aria-hidden="true" />
           <span className="cal-ratios-titulo">
             Ajustes del calendario
-            <em>{porLimpiar ? `${porLimpiar} por revisar` : "traer, limpiar, compartir, equipo"}</em>
+            <em>{sugerencias.length ? `${sugerencias.length} por revisar` : "traer, limpiar, compartir, equipo"}</em>
           </span>
           <ChevronDown size={16} aria-hidden="true" className={`cal-ratios-flecha${abiertos ? " es-abierta" : ""}`} />
         </button>
       </div>
-      <div className="cal-ajustes">{children}</div>
+      <div className="cal-ajustes">
+        {conLimpiar && <Traer apuntes={apuntes} onTraer={onTraer} />}
+        {conLimpiar && <Limpiar apuntes={apuntes} sugerencias={sugerencias} onCambiar={onTraer} />}
+        {children}
+      </div>
     </div>
   );
 }

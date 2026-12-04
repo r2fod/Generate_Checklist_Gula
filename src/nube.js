@@ -261,17 +261,55 @@ export function calcularCambiosArchivo(anterior = {}, nuevo = {}) {
 
 // Sube solo lo que ha cambiado y borra lo que ya no está. Escribir evento a evento
 // (en vez del mapa entero) es lo que quita el techo del documento único.
+function aplicarCambioArchivo({ db, fs }, { id, nombre, estado }, ahora) {
+  const ref = fs.doc(db, COL_ARCHIVO, id);
+  if (estado === undefined) return fs.deleteDoc(ref);
+  return fs.setDoc(ref, { nombre, estado, actualizado: ahora });
+}
+
 export async function sincronizarArchivoNube(anterior = {}, nuevo = {}) {
   const conexion = await getDb();
   if (!conexion) return;
-  const { db, fs } = conexion;
   const { escribir, borrar } = calcularCambiosArchivo(anterior, nuevo);
-  if (!escribir.length && !borrar.length) return;
   const ahora = Date.now();
-  await Promise.all([
-    ...escribir.map(e => fs.setDoc(fs.doc(db, COL_ARCHIVO, e.id), { nombre: e.nombre, estado: e.estado, actualizado: ahora })),
-    ...borrar.map(e => fs.deleteDoc(fs.doc(db, COL_ARCHIVO, e.id))),
-  ]);
+  await Promise.all([...escribir, ...borrar].map(cambio => aplicarCambioArchivo(conexion, cambio, ahora)));
+}
+
+// Cada documento confirma su propio cambio. Reintentar una foto entera del archivo
+// volvería a escribir los eventos que ya subieron o que editó otro dispositivo.
+export function crearColaArchivo(avisarFallo, avisarCompletado) {
+  const pendientes = new Map();
+  const enviar = async (cambio) => {
+    const operacion = { cambio, enCurso: true };
+    pendientes.set(cambio.nombre, operacion);
+    try {
+      const conexion = await getDb();
+      if (conexion) await aplicarCambioArchivo(conexion, cambio, Date.now());
+    } catch (e) {
+      if (pendientes.get(cambio.nombre) === operacion) {
+        pendientes.set(cambio.nombre, { cambio, enCurso: false });
+        avisarFallo(e);
+      }
+      return;
+    }
+    if (pendientes.get(cambio.nombre) !== operacion) return;
+    pendientes.delete(cambio.nombre);
+    if (!pendientes.size) avisarCompletado();
+  };
+  return {
+    guardar(anterior, nuevo) {
+      const { escribir, borrar } = calcularCambiosArchivo(anterior, nuevo);
+      // Offline una promesa del SDK puede seguir en vuelo. Firestore encola los
+      // cambios en el orden de envío y la respuesta antigua no confirma la nueva.
+      return Promise.all([...escribir, ...borrar].map(enviar));
+    },
+    reintentar() {
+      return Promise.all([...pendientes.values()]
+        .filter(p => !p.enCurso)
+        .map(p => enviar(p.cambio)));
+    },
+    cambiosRemotos: cambios => cambios.filter(c => !pendientes.has(c.nombre)),
+  };
 }
 
 // Lee el archivo entero. Devuelve { mapa, actualizado } igual que el índice viejo,
