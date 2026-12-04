@@ -28,7 +28,7 @@ import {
 import {
   nubeActiva, nuevoIdEvento, guardarEventoNube, borrarEventoNube, suscribirEventoNube,
   cargarIndiceEventosNube,
-  sincronizarArchivoNube, cargarArchivoNube, suscribirArchivoNube,
+  sincronizarArchivoNube, cargarArchivoNube, suscribirArchivoNube, crearColaArchivo,
   leerConfigFormulario, guardarConfigFormulario,
   resolverCalendario, cargarCalendarioNube, guardarCalendarioNube, suscribirCalendarioNube,
   cargarPreciosNube, guardarPreciosNube, suscribirPreciosNube,
@@ -1598,25 +1598,13 @@ export default function App({ onCerrarSesion } = {}) {
   }, [preferenciaTema]);
   useEffect(() => { document.documentElement.dataset.tema = tema; }, [tema]);
   // ─── LO QUE SE QUEDÓ SIN SUBIR ────────────────────────────────────────────────
-  // Si falla la subida del archivo —sesión caducada, sin cobertura, el móvil en un
-  // sótano— los cambios se quedaban SOLO en este dispositivo y no volvían a intentarse
-  // nunca: había que acordarse de tocar algo otra vez para que se reintentara. Aquí se
-  // guarda el archivo que no llegó a subir y se reintenta cuando hay ocasión.
-  //
-  // Solo se guarda la ÚLTIMA versión, no una cola de cambios: el archivo entero se
-  // manda de una pieza, así que la última contiene todo lo anterior. Una cola sería
-  // pelearse por reproducir el orden de cosas que ya vienen resueltas.
-  const pendienteSubirRef = React.useRef(null);
+  // El éxito de un evento no confirma los guardados pendientes de los demás.
+  const colaArchivoRef = React.useRef(null);
+  if (!colaArchivoRef.current) colaArchivoRef.current = crearColaArchivo(avisarFalloNube, () => setErrorNube(null));
+  const colaArchivo = colaArchivoRef.current;
   const subirArchivo = (anterior, obj) => {
     ultimaEscrituraLocalRef.current = Date.now();
-    return sincronizarArchivoNube(anterior, obj)
-      .then(() => { pendienteSubirRef.current = null; setErrorNube(null); })
-      .catch((e) => {
-        // El "anterior" que se guarda es el de la primera vez que falló: desde ahí es
-        // desde donde hay que calcular qué mandar cuando por fin entre.
-        pendienteSubirRef.current = { anterior: pendienteSubirRef.current?.anterior ?? anterior, obj };
-        avisarFalloNube(e);
-      });
+    return colaArchivo.guardar(anterior, obj);
   };
 
   const guardarEventos = (obj) => {
@@ -1635,9 +1623,7 @@ export default function App({ onCerrarSesion } = {}) {
   useEffect(() => {
     if (!nubeActiva() || !haySesionEquipo) return;
     const reintentar = () => {
-      const p = pendienteSubirRef.current;
-      if (!p || !navigator.onLine) return;
-      subirArchivo(p.anterior, eventosGuardadosRef.current || p.obj);
+      if (navigator.onLine) colaArchivo.reintentar();
     };
     window.addEventListener("online", reintentar);
     const cada = setInterval(reintentar, 60000);
@@ -1669,9 +1655,12 @@ export default function App({ onCerrarSesion } = {}) {
     const aplicarCambios = ({ cambios, actualizado }) => {
       if (!cambios || !cambios.length || cancelado) return;
       if (!primeraSincroHechaRef.current) return;
+      // Firestore puede devolver el estado anterior si rechaza una escritura
+      // optimista. Conservamos el cambio local hasta que se confirme su subida.
+      const aplicables = colaArchivo.cambiosRemotos(cambios);
       const base = { ...(eventosGuardadosRef.current || {}) };
       let algo = false;
-      cambios.forEach(c => {
+      aplicables.forEach(c => {
         if (c.tipo === "borrado") {
           if (base[c.nombre] !== undefined) { delete base[c.nombre]; algo = true; }
           return;
@@ -1692,7 +1681,7 @@ export default function App({ onCerrarSesion } = {}) {
       // guardar, en silencio. La lista sí se actualizaba; lo que tenías delante, no.
       let previo;
       try { previo = JSON.parse(estadoActualJSONRef.current); } catch (e) { return; }
-      const remoto = cambioDelEventoAbierto(cambios, eventoActivoRef.current, previo);
+      const remoto = cambioDelEventoAbierto(aplicables, eventoActivoRef.current, previo);
       if (!remoto) return;
       const listaCambios = resumirCambios(previo, remoto).filter(t => !/^Foto de cantidades/.test(t));
       if (!listaCambios.length) return; // es nuestro propio guardado de vuelta

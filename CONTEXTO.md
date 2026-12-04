@@ -1,5 +1,7 @@
 # Generate_Checklist_Gula — contexto para retomar
 
+- Los reintentos del archivo de checklists se conservan por evento mientras la pantalla está abierta. El formulario limpia el borrador al confirmar el envío y la app instalada recupera la pantalla guardada ante un error 5xx del servidor. El calendario calcula una sola vez las sugerencias de limpieza y busca coincidencias por fecha.
+
 - El formulario muestra el título actual del apunte enlazado y dirige los envíos a la checklist original. En Eventos guardados, los avisos se muestran debajo del nombre. La Checklist usa un contenedor de hasta 2240 px y una columna lateral fluida.
 
 - Checklist y formulario proponen furgoneta y generador en producción, y segundo camión en bodas de más de 80 invitados. Se pueden dejar pendientes. Al elegir un alquiler, Checklist propone la recogida y la devolución.

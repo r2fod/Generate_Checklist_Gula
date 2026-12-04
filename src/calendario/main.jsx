@@ -25,8 +25,6 @@ import { aplicarEnCalendario } from "../asistente/escrituraCalendario.js";
 import { aplicarEnRatios } from "../asistente/escrituraRatios.js";
 import { encadenar } from "../asistente/escrituraTareas.js";
 import useCalendarioNube from "./useCalendarioNube.js";
-import Traer from "./Traer.jsx";
-import Limpiar from "./Limpiar.jsx";
 import Ajustes from "./Ajustes.jsx";
 import { enlaceDeLaUrl } from "./enlace.js";
 
@@ -65,14 +63,7 @@ function AppCalendario() {
 
       {/* Los ajustes plegables, juntos en un bloque (ver .cal-ajustes) y, en el móvil,
           detrás de un botón (Ajustes.jsx) */}
-      <Ajustes apuntes={apuntes} conLimpiar={!soloVer}>
-      {/* Traer apuntes de golpe pegándolos, NUNCA desde un archivo del repositorio. Los
-          nombres de clientes y las vacaciones del equipo son datos de personas, y tanto
-          el repositorio como lo publicado en GitHub Pages son públicos: eso vive en
-          Firestore, que para eso está. */}
-      {!soloVer && <Traer apuntes={apuntes} onTraer={traer} />}
-      {/* Y lo que sobra de traer de golpe: repetidos, "posibles" ya confirmados... */}
-      {!soloVer && <Limpiar apuntes={apuntes} onCambiar={traer} />}
+      <Ajustes apuntes={apuntes} onTraer={soloVer ? null : traer}>
 
       {/* Los enlaces solo los reparte quien entra con cuenta: el que ya viene por un
           enlace no tiene por qué poder fabricar otros, y del de mirar no se puede

@@ -2746,6 +2746,38 @@ async function main() {
     await c.close();
   }
 
+  // La simulación dispara el manejador publicado con respuestas HTTP controladas.
+  {
+    const { readFileSync } = await import("node:fs");
+    const { runInNewContext } = await import("node:vm");
+    const manejadores = new Map();
+    const origin = "https://checklist.test";
+    let estadoRed = 503;
+    let hayCopia = true;
+    runInNewContext(readFileSync("dist/sw.js", "utf8"), {
+      self: { location: { origin }, addEventListener: (tipo, fn) => manejadores.set(tipo, fn) },
+      URL,
+      Response,
+      fetch: async () => new Response("Respuesta de red", { status: estadoRed }),
+      caches: {
+        match: async (clave) => hayCopia && clave === "./checklist/index.html"
+          ? new Response("Checklist guardada")
+          : undefined,
+      },
+    });
+    const navegar = () => new Promise(resolve => manejadores.get("fetch")({
+      request: { url: `${origin}/checklist/?c=prueba`, mode: "navigate", method: "GET" },
+      respondWith: resolve,
+    }));
+    ok(await (await navegar()).text() === "Checklist guardada",
+      "BUG evitado: un HTTP 503 abre la checklist disponible en caché");
+    hayCopia = false;
+    ok((await navegar()).status === 503, "sin copia, se conserva la respuesta 503");
+    hayCopia = true;
+    estadoRed = 404;
+    ok((await navegar()).status === 404, "un 404 conserva su respuesta aunque haya copia");
+  }
+
   // ── Lo que se queda fijo al hacer scroll ────────────────────────────────────
   // Con 150 items en la lista, subir hasta arriba del todo para buscar algo o para
   // cambiar de Salida a Vuelta es media docena de gestos cada vez.
@@ -3294,6 +3326,47 @@ async function main() {
     ok((await p.locator(".form-repaso-fila").allInnerTexts()).some(t => /Boda de Ana y Luis/.test(t)),
       "y si cierran y vuelven, siguen donde lo dejaron");
     await c.close();
+  }
+
+  // ── Corregir un envío termina el borrador ───────────────────────────────────
+  {
+    const [{ build }, { default: react }] = await Promise.all([import("vite"), import("@vitejs/plugin-react")]);
+    const [{ output }] = await build({
+      configFile: false, publicDir: false, logLevel: "silent", plugins: [react()],
+      define: { "process.env.NODE_ENV": JSON.stringify("production") },
+      build: {
+        write: false,
+        lib: { entry: "src/__tests__/formulario-borrador.prueba.jsx", formats: ["es"] },
+        rollupOptions: { output: { codeSplitting: false } },
+      },
+    });
+    const ruta = RAIZ + "prueba-borrador/";
+    const entrada = output.find(f => f.type === "chunk" && f.isEntry);
+    const c = await navegador.newContext({ serviceWorkers: "block" });
+    try {
+      await c.route(ruta, r => r.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><meta charset="utf-8"><div id="root"></div><script type="module" src="./${entrada.fileName}"></script>`,
+      }));
+      await c.route(ruta + entrada.fileName, r => r.fulfill({ contentType: "text/javascript", body: entrada.code }));
+      const p = await nuevaPagina(c);
+      const clave = "gula_formulario_PRUEBA1";
+      await p.addInitScript(clave => {
+        if (sessionStorage.getItem("borradorDePrueba")) return;
+        sessionStorage.setItem("borradorDePrueba", "1");
+        localStorage.setItem(clave, JSON.stringify({
+          respuestas: { tipo: "produccion", nombre: "Evento ficticio", sitio: "Sitio ficticio", fecha: "2027-01-10", hora: "12:00", pax: 25 },
+          eventoDestino: "", paso: 999, envioId: "correccion-ficticia",
+        }));
+      }, clave);
+      await p.goto(ruta);
+      await p.getByRole("button", { name: "Mandar el cambio" }).click();
+      await p.getByRole("heading", { name: "Enviado", exact: true }).waitFor();
+      await p.reload();
+      await p.locator(".form-titulo").waitFor();
+      ok(await p.locator(".form-titulo").textContent() === "¿De qué evento son los datos?",
+        "BUG evitado: una corrección enviada abre la selección de eventos al recargar, sin recrear el borrador");
+    } finally { await c.close(); }
   }
 
   // ── El icono instalado del formulario lleva el código ───────────────────────

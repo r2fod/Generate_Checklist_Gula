@@ -343,9 +343,11 @@ export default function Formulario({ codigo }) {
   // Se guarda según escriben: si cierran el navegador a media pregunta, vuelven donde
   // lo dejaron. Es un formulario que se rellena de pie y con prisa.
   useEffect(() => {
+    // Al confirmar una corrección cambia el ID. Guardar entonces recrearía el borrador borrado.
+    if (enviado) return;
     // Sin sitio o en privado no se guarda y se sigue igual: solo se pierde el borrador.
     guardarJSON(clave, { respuestas, paso, eventoDestino, envioId });
-  }, [clave, respuestas, paso, eventoDestino, envioId]);
+  }, [clave, respuestas, paso, eventoDestino, envioId, enviado]);
 
   const tipo = respuestas.tipo || "boda";
   // Hay preguntas que dependen de otra respuesta (las carpas de alquiler solo si no hay

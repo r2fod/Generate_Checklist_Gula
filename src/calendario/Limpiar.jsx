@@ -13,7 +13,7 @@
 // vista de dentro de la checklist.
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, Sparkles } from "lucide-react";
-import { sugerenciasDeLimpieza, grupoDeLista } from "./limpieza.js";
+import { grupoDeLista } from "./limpieza.js";
 import { aFecha } from "./apuntes.js";
 
 const MOTIVO = {
@@ -35,12 +35,11 @@ const fechaConDia = (iso) => {
   return f ? f.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : iso;
 };
 
-export default function Limpiar({ apuntes, onCambiar }) {
+export default function Limpiar({ apuntes, sugerencias, onCambiar }) {
   // La lista pegada se guarda como texto y se vuelve a buscar con cada cambio del
   // calendario: si otro dispositivo borra uno mientras tanto, deja de salir marcado.
   const [textoLista, setTextoLista] = useState("");
   const deLista = useMemo(() => (textoLista ? grupoDeLista(apuntes, textoLista) : null), [apuntes, textoLista]);
-  const sugerencias = useMemo(() => sugerenciasDeLimpieza(apuntes), [apuntes]);
   const grupos = useMemo(() => (deLista?.grupo ? [deLista.grupo, ...sugerencias] : sugerencias), [deLista, sugerencias]);
   const sugeridos = useMemo(() => new Set(grupos.flatMap(g => g.quitar)), [grupos]);
   const [abierto, setAbierto] = useState(false);
