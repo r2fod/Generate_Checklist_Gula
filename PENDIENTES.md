@@ -1,5 +1,5 @@
 # Pendientes — Lista corta para retomar (`PENDIENTES.md`)
-> Al día: 2026-11-03. Solo QUÉ falta y DE QUIÉN depende. Al cerrar algo, quitarlo en el mismo commit (igual que `CONTEXTO.md`). Repo público: cero datos reales.
+> Al día: 2026-12-05. Solo QUÉ falta y DE QUIÉN depende. Al cerrar algo, quitarlo en el mismo commit (igual que `CONTEXTO.md`). Repo público: cero datos reales.
 
 ## Fuera de esta app (decidido por el dueño, 2026-09-30)
 - **Logística del personal (por persona/turnos) y resumen financiero (presupuesto/margen)**: van en otra app del dueño (se unirán más adelante). No planificar ni programar aquí (`PLAN_PRESUPUESTO.md` retirado en `d7b28e7`).
@@ -12,7 +12,8 @@
 4. **Sin fecha**: marketing Meta OAuth (A4 v2/v3), gasto global (D2), memoria semántica (D3).
 
 ## 1. Código listo para empezar (preguntar orden al dueño)
-- **Vajilla y cubertería (`src/checklist-generadores.js`)**: extraer `platosDoble`/`cubiertosDoble` (repetidos en los 3 generadores) a función compartida antes de añadir factor ajustable (`PLAN_MEJORAS.md` A1).
+- **Vajilla y cubertería (`src/checklist-generadores.js`)**: la función compartida ya existe (`platosConDoble`/`cubiertosConDoble`); falta el factor ajustable (`PLAN_MEJORAS.md` A1).
+- **Arranque lento, fase 2** (`CONTEXTO.md` → "Rendimiento"): caché persistente de Firestore y quitar el `getDocs` duplicado del archivo. Toca la sincronización: rama aparte y visto del dueño.
 
 ## 2. Esperando decisión del dueño
 - **PRs abiertos (PROHIBIDO fusionar sin el dueño)**:
@@ -20,6 +21,7 @@
   - `#231`: Plan de la auditoría de funcionalidad (ver 0.3).
   - `#232` *(seguridad)*: Enlace "para marcar" instalado se abría en modo edición.
   - `#233`: Fantas cortas y calibración de 4 a 8 bebidas.
+  - `#301` (calendario móvil, limpio), `#302` (guía de diseño, 119 ficheros: revisar antes) y `#303` (proveedor GitHub Models): borradores nuevos; #302 y #303 chocan con `main` solo en `HISTORIAL.md`.
   - `#237` *(seguridad)*: Calibración de tiempos -20%, HTML ejecutable en PDF y líneas `null`.
 - **Modo carga a 320px**: decidir qué plegar por defecto en cabecera (escaleta, cronómetros, "Falta por preparar").
 - **Limpieza de datos del calendario (en la app, no en código)**: quedan 19 apuntes en mes equivocado de la importación del 14/9; se borran pegando la lista de IDs en "Pegar una lista de lo que sobra" (lo pulsa el dueño).

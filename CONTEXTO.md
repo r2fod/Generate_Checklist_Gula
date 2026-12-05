@@ -242,6 +242,7 @@ operativo).
   sesión — el empaquetador no ve condicionales en tiempo de ejecución.
 - **Cuatro suscripciones dejaron de competir con el arranque** (memoria, objetivos,
   tareas, precios): entran en el primer rato muerto, no en el montaje.
+- **El módulo de Firestore se precarga en `PuertaSesion`** (en paralelo con Auth y `App`) y se abre con `experimentalAutoDetectLongPolling`. **Fase 2 pendiente, con riesgo (no hecha)**: caché persistente (IndexedDB) y quitar el `getDocs` duplicado del archivo en `sincronizar()` (`App.jsx`): toca la fusión de arranque y la guardia de `archivoListo` — rama aparte, batería completa y visto del dueño.
 - **Lo que NO se tocó**: los iconos (`lucide-react`, 197 kB / 63 kB gzip) son 95 iconos
   distintos de verdad usados — quitar peso ahí es una decisión de diseño, no una
   optimización.

@@ -1096,6 +1096,23 @@ console.log("\n══ Mesa alta: 1 cada 10 personas, con tope en 15 (almacén) �
     "y sin barra Y sin contestar, se queda en '—' como siempre (no cambia el caso normal)");
 }
 
+console.log("\n══ Platos con doble servicio: misma cuenta en los tres generadores ══");
+{
+  // Los tres generadores (boda, comida de grupo, producción) repetían la fórmula a mano;
+  // ahora salen de una función compartida. Esta prueba fija los números de siempre para
+  // que ninguno vuelva a separarse: 100 pax → 110 platos, y con doble 2×100+50 +10% = 275.
+  const platos = (cats) => {
+    for (const c of cats) { const it = c.items.find(x => String(x[0]).startsWith("Platos trinchero")); if (it) return it[1]; }
+    return undefined;
+  };
+  for (const tipo of ["boda", "comunion", "cumpleanos", "corporativo", "produccion"]) {
+    const una = buildChecklist(tipo, 100, 2, 4, 0, { llevaPlatos: true });
+    const doble = buildChecklist(tipo, 100, 2, 4, 0, { llevaPlatos: true, dobleServicio: true });
+    ok(platos(una) === "110", `${tipo}: sin doble servicio, 100 pax → 110 platos trinchero (con 10% de margen)`);
+    ok(platos(doble) === "275", `${tipo}: con doble servicio, 100 pax → 275 platos (2×pax + 50, +10%)`);
+  }
+}
+
 console.log("\n══ Primero + segundo: cubiertos y cristalería doblan por separado ══");
 {
   const item = (cats, cat, label) => {

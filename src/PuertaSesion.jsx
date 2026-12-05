@@ -14,6 +14,7 @@
 //   · Resto de casos → hay que iniciar sesión con el correo/contraseña del equipo.
 import { useState, useEffect, Suspense } from "react";
 import { accesoActivo, iniciarSesion, cerrarSesion, observarSesion } from "./auth.js";
+import { getDb } from "./firestore.js";
 import logoGula from "./assets/gula-logo.webp";
 
 function esLinkDeEvento() {
@@ -120,6 +121,14 @@ export default function PuertaSesion({ Contenido, sinLogin = false }) {
   // acceso configurado, nunca se pide login.
   const [omitirLogin] = useState(() => !accesoActivo() || sinLogin || esLinkDeEvento());
   const [sesion, setSesion] = useState({ cargando: !omitirLogin, usuario: null });
+
+  // El módulo de Firestore (555 kB) se pide EN PARALELO con Auth y con el trozo de App.
+  // Antes solo se pedía cuando App ya estaba montada: tres descargas en fila. Solo trae el
+  // código, no abre ninguna conexión; si falla, queda como estaba: quien lo use después recibe el mismo error de siempre.
+  useEffect(() => {
+    if (!accesoActivo()) return;
+    try { getDb()?.catch(() => {}); } catch (e) { /* precargar es un extra */ }
+  }, []);
 
   useEffect(() => {
     if (omitirLogin) return;
