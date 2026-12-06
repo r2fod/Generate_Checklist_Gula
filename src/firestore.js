@@ -42,7 +42,13 @@ export function getDb() {
     dbPromise = (async () => {
       const app = await getFirebaseApp();
       const fs = await import("firebase/firestore");
-      return { db: fs.getFirestore(app), fs };
+      // Con detección automática de long polling: en redes con proxy o filtros (y algún
+      // Safari) el canal normal de Firestore se queda colgado ~10 s antes de rendirse.
+      // Si el canal funciona no cambia nada; solo actúa cuando ya habría fallado.
+      let db;
+      try { db = fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true }); }
+      catch (e) { db = fs.getFirestore(app); } // ya inicializado en este arranque
+      return { db, fs };
     })();
   }
   return dbPromise;

@@ -116,6 +116,16 @@ function mesasDeBarra(numBarras, hayBarra, pax = 100) {
   return barras * (pax >= 100 ? 4 : 2);
 }
 
+// Platos y cubiertos con doble servicio: no basta con doblar 1:1, hace falta margen extra
+// para el cambio entre pases (roturas, retrasos en el fregado, etc.). Los tres
+// generadores repetían estas cuentas palabra por palabra.
+function platosConDoble(totalPax, doble) {
+  return conMargen(doble ? totalPax * 2 + 50 : totalPax);
+}
+function cubiertosConDoble(totalPax, doble) {
+  return conMargen(doble ? totalPax * 2 + 70 : totalPax);
+}
+
 // Platos de los buffets: por persona, con los de postre (plato pequeño)
 function platosDeBuffet(totalPax, porPersona) {
   return porPersona > 0 ? Math.ceil(totalPax * porPersona) : 0;
@@ -610,10 +620,10 @@ function buildChecklistBoda(evtKey, pax, horasCoctel, horasCopas, ninos, opts) {
     + platosDeBuffet(totalPax, platosBuffet);
   // Con doble servicio no basta con doblar 1:1: hace falta margen extra para el cambio
   // de plato/cubierto entre pases (roturas, retrasos en el fregado, etc.)
-  const platosDoble = conMargen(dobleServicio ? totalPax * 2 + 50 : totalPax);
-  const tenedorDoble = conMargen(dobleTenedor ? totalPax * 2 + 70 : totalPax);
-  const cuchilloDoble = conMargen(dobleCuchillo ? totalPax * 2 + 70 : totalPax);
-  const cucharaDoble = conMargen(dobleCuchara ? totalPax * 2 + 70 : totalPax);
+  const platosDoble = platosConDoble(totalPax, dobleServicio);
+  const tenedorDoble = cubiertosConDoble(totalPax, dobleTenedor);
+  const cuchilloDoble = cubiertosConDoble(totalPax, dobleCuchillo);
+  const cucharaDoble = cubiertosConDoble(totalPax, dobleCuchara);
   cats.push({ nombre: "Vajilla", items: [
     ...((!soloBandeja && llevaPlatos) ? [
       [`Platos trinchero (${estiloPlatoPrincipal})`, String(platosDoble)],
@@ -849,10 +859,10 @@ function buildChecklistCumpleanos(pax, horasCoctel, horasCopas, ninos, opts) {
     + platosDeBuffet(totalPax, platosBuffet);
   // Con doble servicio no basta con doblar 1:1: hace falta margen extra para el cambio
   // de plato/cubierto entre pases (roturas, retrasos en el fregado, etc.)
-  const platosDoble = conMargen(dobleServicio ? totalPax * 2 + 50 : totalPax);
-  const tenedorDoble = conMargen(dobleTenedor ? totalPax * 2 + 70 : totalPax);
-  const cuchilloDoble = conMargen(dobleCuchillo ? totalPax * 2 + 70 : totalPax);
-  const cucharaDoble = conMargen(dobleCuchara ? totalPax * 2 + 70 : totalPax);
+  const platosDoble = platosConDoble(totalPax, dobleServicio);
+  const tenedorDoble = cubiertosConDoble(totalPax, dobleTenedor);
+  const cuchilloDoble = cubiertosConDoble(totalPax, dobleCuchillo);
+  const cucharaDoble = cubiertosConDoble(totalPax, dobleCuchara);
   cats.push({ nombre: "Vajilla, Cubertería y Cristalería", items: [
     ...((!soloBandeja && llevaPlatos) ? [
       [`Platos trinchero (${estiloPlatoPrincipal})`, String(platosDoble)], ["Platos metálicos", "—"],
@@ -1139,7 +1149,7 @@ function buildChecklistProduccion(pax, horasCoctel, horasCopas, ninos, opts) {
   const platosPostreExtra = (llevaJamonero ? Math.ceil(pax * 0.3) : 0) + totalPax;
   // Con doble servicio no basta con doblar 1:1: hace falta margen extra para el cambio
   // de plato/cubierto entre pases (roturas, retrasos en el fregado, etc.)
-  const platosDoble = conMargen(dobleServicio ? totalPax * 2 + 50 : totalPax);
+  const platosDoble = platosConDoble(totalPax, dobleServicio);
   cats.push({ nombre: "Vajilla y Cubertería", items: [
     opt(!soloBandeja && llevaPlatos, [`Platos trinchero (${estiloPlatoPrincipal})`, String(platosDoble)]),
     opt(!soloBandeja && llevaPlatosPostre, [`Platos postre (${estiloPlatoPostre})`, String(platosDoble + platosPostreExtra)]),

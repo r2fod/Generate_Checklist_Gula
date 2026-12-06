@@ -10,6 +10,8 @@ Una entrada nueva va **arriba de "Lo hecho"**, corta y con el porqué.
 
 ## Lo hecho
 
+- **Arranque más rápido (fase 1) y vajilla compartida**: `PuertaSesion` pide el módulo de Firestore en paralelo con Auth y con el trozo de `App` (antes era la tercera descarga en fila, solo al montar `App`). `getDb` abre Firestore con `experimentalAutoDetectLongPolling`: en redes con proxy o filtros el canal normal se colgaba ~10 s antes de rendirse. No cambia lecturas ni sincronización. Aparte, `platosDoble`/`tenedorDoble`/`cuchilloDoble`/`cucharaDoble` salían de la misma fórmula copiada en los tres generadores: ahora `platosConDoble`/`cubiertosConDoble` (mismos números; prueba que los fija en los 5 tipos de evento).
+
 - **Guardado, formulario y calendario**. Confirmar un evento ya no cancela otro guardado pendiente. Al corregir un envío, el autoguardado deja eliminada la copia de trabajo. La app instalada usa su copia ante un 5xx y el contador de Ajustes comparte las sugerencias de limpieza con el panel.
 
 - **Alquileres por evento**. Checklist y formulario proponen furgoneta y generador en producción, y segundo camión en bodas con más de 80 invitados. La recogida automática se crea al elegir el alquiler. Las preguntas nuevas preservan el paso de los borradores antiguos.
