@@ -1103,8 +1103,7 @@ console.log("\n══ Cambiar el nombre se cambia en todos (apunte ↔ checklist
   const antes = [ap({ evento: "Boda X" })];
   const renombrado = recordarTitulosAnteriores(antes, [ap({ titulo: "Boda Y", evento: "Boda X" })]);
   ok(renombrado[0].titulosAnteriores?.join() === "Boda X", "al cambiar el título de un apunte se apunta el que tenía");
-  ok(recordarTitulosAnteriores(antes, [ap({ evento: "Boda X", pax: 80 })]) !== undefined
-    && !recordarTitulosAnteriores(antes, [ap({ evento: "Boda X", pax: 80 })])[0].titulosAnteriores,
+  ok(!recordarTitulosAnteriores(antes, [ap({ evento: "Boda X", pax: 80 })])[0].titulosAnteriores,
     "y si solo cambia otro dato (pax) no se apunta nada");
   const sane = saneaLista(renombrado);
   ok(sane[0].titulosAnteriores?.join() === "Boda X", "saneaLista conserva los títulos anteriores (si no, el aviso se perdía al guardar)");
@@ -1134,6 +1133,16 @@ console.log("\n══ Cambiar el nombre se cambia en todos (apunte ↔ checklist
   ok(destinoActual("Boda X", { "Boda X": {} }, []) === "Boda X" && destinoActual("Nueva", {}, []) === "Nueva",
     "y si el nombre existe, o no era de nadie, se queda como está");
   // Fallos cazados al revisar el cambio
+  const compartida = [ap({ id: "a", titulo: "Boda X", evento: "Boda X" }), ap({ id: "b", titulo: "Boda X", evento: "Boda X" })];
+  const soloEnlace = enlazarRenombre(compartida, "Boda X", "Boda Y", { soloEnlace: true });
+  ok(soloEnlace.every(a => a.evento === "Boda Y") && soloEnlace.every(a => a.titulo === "Boda X"),
+    "BUG evitado: al renombrar un apunte, los otros que comparten la checklist solo actualizan el enlace, no su título");
+  const desdeChecklist2 = enlazarRenombre(compartida, "Boda X", "Boda Y");
+  ok(desdeChecklist2.every(a => a.titulo === "Boda Y" && a.evento === "Boda Y"), "y al renombrar la CHECKLIST sí cambia el título de todos los que la nombraban");
+  const conPista = [ap({ evento: "Boda Y", titulosAnteriores: ["Boda X"], fecha: "2027-05-01" })];
+  ok(destinoActual("Boda X", { "Boda Y": { fechaEvento: "2027-05-01" } }, conPista, "2027-05-01") === "Boda Y", "un envío con la fecha del mismo evento va a la checklist renombrada");
+  ok(destinoActual("Boda X", { "Boda Y": { fechaEvento: "2027-05-01" } }, conPista, "2028-09-09") === "Boda X",
+    "BUG evitado: otro evento que reutiliza el nombre viejo en OTRA fecha crea el suyo, no se cuela en la checklist renombrada");
   const conB = recordarTitulosAnteriores([ap({ evento: "Boda X" })], [ap({ evento: "Boda X" }), ap({ id: "otro", titulo: "Boda Z", evento: "Boda X" })]);
   ok(!conB.find(a => a.id === "otro").titulosAnteriores,
     "BUG evitado: un apunte NUEVO que comparte checklist con otro no hereda su título como anterior (se llevaría la checklist)");

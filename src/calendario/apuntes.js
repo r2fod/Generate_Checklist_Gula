@@ -229,13 +229,17 @@ export function renombrarEnArchivo(archivo, renombres) {
 // Pone en los apuntes el nombre nuevo de la checklist (el enlace). Y si el apunte aún se
 // llamaba como la checklist antes de renombrarla, también su título: así renombrar desde la
 // checklist llega al calendario. Si no hay nada que cambiar devuelve la misma lista.
-export function enlazarRenombre(apuntes, de, a) {
+//
+// `soloEnlace`: cuando el cambio viene de RENOMBRAR UN APUNTE en el calendario, los demás
+// apuntes que comparten esa checklist (la ceremonia y la cena de la misma boda) solo
+// actualizan el enlace: su título no era el que se cambió y no se les toca.
+export function enlazarRenombre(apuntes, de, a, { soloEnlace = false } = {}) {
   if (!Array.isArray(apuntes) || !de || !a || de === a) return apuntes;
   let hayCambio = false;
   const lista = apuntes.map(x => {
     if (!x || x.evento !== de) return x;
     hayCambio = true;
-    return { ...x, evento: a, titulo: x.titulo === de ? a : x.titulo };
+    return { ...x, evento: a, titulo: !soloEnlace && x.titulo === de ? a : x.titulo };
   });
   return hayCambio ? recordarTitulosAnteriores(apuntes, lista) : apuntes;
 }
@@ -244,11 +248,16 @@ export function enlazarRenombre(apuntes, de, a) {
 // era el título anterior de un apunte cuya checklist sigue ahí, es esa (un envío de la
 // oficina que se hizo antes del cambio de nombre no puede crear una checklist nueva con el
 // nombre viejo).
-export function destinoActual(nombre, archivo = {}, apuntes = []) {
+//
+// `fecha` (la del envío): la pista de un título anterior no caduca, y meses después otro
+// evento puede llamarse igual. Si se sabe la fecha, solo se redirige cuando es la del
+// mismo evento; si no, se deja que el envío cree el suyo.
+export function destinoActual(nombre, archivo = {}, apuntes = [], fecha = "") {
   if (!nombre || Object.prototype.hasOwnProperty.call(archivo, nombre)) return nombre;
   const a = (apuntes || []).find(x => x && x.evento
     && Object.prototype.hasOwnProperty.call(archivo, x.evento)
-    && titulosAnterioresDe(x.titulosAnteriores).includes(nombre));
+    && titulosAnterioresDe(x.titulosAnteriores).includes(nombre)
+    && (!fecha || x.fecha === fecha || archivo[x.evento]?.fechaEvento === fecha));
   return a ? a.evento : nombre;
 }
 

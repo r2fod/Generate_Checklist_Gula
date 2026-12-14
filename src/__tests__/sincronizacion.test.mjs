@@ -2382,6 +2382,40 @@ console.log('\n══ El buzón de la oficina: publico/ y envios/ ══');
 // seguirá aplicando las de antes y estas pruebas dirán que todo va bien. El motor real
 // se prueba aparte (`npm run reglas:test`, necesita el emulador); esto es lo que corre
 // SIEMPRE y avisa de que los dos se han separado.
+console.log('\n══ Renombrar con varios móviles a la vez ══');
+{
+  const { renombresPendientes, renombrarEnArchivo, enlazarRenombre } = await import('../calendario/apuntes.js');
+  almacen.clear(); limpiarPrevios(); setSesion(true);
+  // Estado de partida: una checklist con contenido, y su apunte ya renombrado en el calendario
+  const inicial = { 'Boda X': { evento: 'boda', pax: 90, nombreEvento: 'Boda X', notasEvento: 'a mano', fechaEvento: '2099-05-01' }, 'Otra': { evento: 'boda', pax: 10, nombreEvento: 'Otra', fechaEvento: '2099-06-01' } };
+  await N.sincronizarArchivoNube({}, inicial);
+  const apuntes = [{ id: '1', fecha: '2099-05-01', titulo: 'Boda Y', tipo: 'boda', evento: 'Boda X', titulosAnteriores: ['Boda X'] }];
+
+  // Dos móviles ven lo mismo, calculan el renombrado y lo suben A LA VEZ (cada uno parte de su foto)
+  const foto = async () => (await N.cargarArchivoNube()).mapa;
+  const fotoA = await foto(), fotoB = await foto();
+  const sigA = renombrarEnArchivo(fotoA, renombresPendientes(apuntes, fotoA));
+  const sigB = renombrarEnArchivo(fotoB, renombresPendientes(apuntes, fotoB));
+  await Promise.all([N.sincronizarArchivoNube(fotoA, sigA), N.sincronizarArchivoNube(fotoB, sigB)]);
+  const final1 = await foto();
+  ok(Object.keys(final1).sort().join() === 'Boda Y,Otra', 'dos móviles renombrando a la vez dejan UNA checklist con el nombre nuevo y ninguna con el viejo');
+  ok(final1['Boda Y'].pax === 90 && final1['Boda Y'].notasEvento === 'a mano' && final1['Boda Y'].nombreEvento === 'Boda Y',
+    'y con todo su contenido y su nombre interno actualizado');
+  ok(final1['Otra'].pax === 10, 'las demás checklists no se tocan');
+
+  // El enlace del calendario también converge: las dos escrituras llevan al mismo apunte
+  const enlA = enlazarRenombre(apuntes, 'Boda X', 'Boda Y', { soloEnlace: true });
+  const enlB = enlazarRenombre(enlA, 'Boda X', 'Boda Y', { soloEnlace: true });
+  ok(enlA[0].evento === 'Boda Y' && enlB === enlA, 'enlazar dos veces es lo mismo que una (no hay bucle ni segundo cambio)');
+  ok(renombresPendientes(enlA, final1).length === 0, 'y con el enlace puesto no queda nada por renombrar');
+
+  // Un tercer móvil que editaba la checklist con el nombre viejo: solo reescribe la suya, no resucita nada si ya no está
+  const tercero = { ...final1, Otra: { ...final1['Otra'], pax: 12 } };
+  await N.sincronizarArchivoNube(final1, tercero);
+  const final2 = await foto();
+  ok(final2['Otra'].pax === 12 && final2['Boda Y'].pax === 90 && !('Boda X' in final2), 'una edición de otra checklist mientras tanto no deshace el renombrado');
+}
+
 console.log('\n══ El simulado cubre las mismas colecciones que firestore.rules ══');
 {
   const reglas = readFileSync('firestore.rules', 'utf8');

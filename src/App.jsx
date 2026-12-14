@@ -361,6 +361,8 @@ function soloObjeto(concepto) {
 // Nombres de los eventos que este dispositivo ya dio por subidos a la nube. Sirve
 // para distinguir "creado aquí y aún sin subir" de "borrado desde otro dispositivo".
 const CLAVE_SINCRONIZADOS = "gula_eventos_sincronizados";
+// Renombrar una checklist que aún no ha llegado a su apunte del calendario: {de, a}
+const CLAVE_RENOMBRE_PENDIENTE = "gula_renombre_pendiente";
 function leerSincronizados() {
   const v = leerJSON(CLAVE_SINCRONIZADOS, []);
   return Array.isArray(v) ? v : [];
@@ -2166,7 +2168,7 @@ export default function App({ onCerrarSesion } = {}) {
     const guardados = eventosGuardadosRef.current || {};
     // Un envío hecho ANTES de renombrar el evento apunta al nombre viejo: sin esto crearía otra
     // checklist con él (ver destinoActual en apuntes.js)
-    const destinoPedido = destinoActual(envio.eventoDestino || cambios.nombreEvento || "", guardados, apuntesCalendario);
+    const destinoPedido = destinoActual(envio.eventoDestino || cambios.nombreEvento || "", guardados, apuntesCalendario, cambios.fechaEvento || "");
     // Pone el envío en el evento `destino` (o lo crea, si no está en el archivo) y lo abre
     const aplicar = async (destino) => {
       const existe = !!(destino && guardados[destino]);
@@ -2393,41 +2395,74 @@ export default function App({ onCerrarSesion } = {}) {
   // "lo que acaba de cambiar", así también llega aunque el cambio se hiciera con esta app
   // cerrada. Nunca pisa otra checklist (renombresPendientes) ni toca un nombre puesto a
   // propósito distinto del título.
+  //
+  // Con 8 s de espera y releyendo al final: otro móvil que acaba de renombrar sube primero
+  // el calendario y un momento después el archivo, y con la foto a medias esto subiría la
+  // checklist con contenido viejo encima de la que ya editó el otro. Pasado ese rato, si el
+  // otro ya la movió, `de` ya no está y no hay nada que hacer.
+  const apuntesCalendarioRef = React.useRef(apuntesCalendario);
+  apuntesCalendarioRef.current = apuntesCalendario;
+  const nombreEventoRef = React.useRef(nombreEvento);
+  nombreEventoRef.current = nombreEvento;
   useEffect(() => {
     if (!nubeActiva() || !haySesionEquipo || !archivoListo || !calendarioLeido) return;
-    const guardados = eventosGuardadosRef.current || {};
-    const pendientes = renombresPendientes(apuntesCalendario, guardados);
-    if (!pendientes.length) return;
-    const siguiente = renombrarEnArchivo(guardados, pendientes);
-    pendientes.forEach(({ de, a }) => {
-      // Si es la que tienes abierta, se renombra también la pantalla: si no, el autoguardado
-      // la volvería a escribir con el nombre viejo
-      if (eventoActivoRef.current === de) { marcarEventoActivo(a); setNombreEvento(a); }
-    });
-    guardarEventos(siguiente);
-    escribirEnCalendario(lista => pendientes.reduce((l, r) => enlazarRenombre(l, r.de, r.a), lista))
-      .catch(() => { /* sin conexión: ya está renombrada, el enlace se pone en el siguiente cambio */ });
+    if (!renombresPendientes(apuntesCalendario, eventosGuardadosRef.current || {}).length) return;
+    const t = setTimeout(() => {
+      const guardados = eventosGuardadosRef.current || {};
+      // Si la abierta es una de estas y quien teclea ya la ha cambiado a otro nombre, no se
+      // le cambia el campo debajo de las manos: se deja para la próxima
+      const pendientes = renombresPendientes(apuntesCalendarioRef.current, guardados)
+        .filter(({ de }) => eventoActivoRef.current !== de || (nombreEventoRef.current || "").trim() === de);
+      if (!pendientes.length) return;
+      guardarEventos(renombrarEnArchivo(guardados, pendientes));
+      pendientes.forEach(({ de, a }) => {
+        // Si es la que tienes abierta, se renombra también la pantalla: si no, el
+        // autoguardado la volvería a escribir con el nombre viejo
+        if (eventoActivoRef.current === de) { marcarEventoActivo(a); setNombreEvento(a); }
+      });
+      escribirEnCalendario(lista => pendientes.reduce((l, r) => enlazarRenombre(l, r.de, r.a, { soloEnlace: true }), lista))
+        .catch(() => { /* sin conexión: ya está renombrada, el enlace se pone en el siguiente cambio */ });
+    }, 8000);
+    return () => clearTimeout(t);
   }, [apuntesCalendario, eventosGuardados, archivoListo, calendarioLeido, haySesionEquipo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Checklist → calendario: al renombrar la checklist, su apunte pasa a llamarse igual y a
   // apuntarle. Con retardo y juntando los cambios seguidos: el nombre se escribe a trozos
   // ("Boda", "Boda Ana"...) y cada trozo no debe llegar al calendario del equipo.
-  const renombrePendienteRef = React.useRef(null);
+  //
+  // El pendiente se guarda en este navegador hasta que sube: si se cierra la pestaña o no
+  // hay cobertura en esos segundos, al volver se repite. Y al arrancar se aplica ANTES de
+  // crear checklists de los apuntes (ver abajo): si no, el enlace roto crearía una en blanco.
+  const volcarRenombrePendiente = React.useCallback(async () => {
+    const r = leerJSON(CLAVE_RENOMBRE_PENDIENTE, null);
+    if (!r || !r.de || !r.a) { borrarDelAlmacen(CLAVE_RENOMBRE_PENDIENTE); return; }
+    const guardados = eventosGuardadosRef.current || {};
+    // Ya no vale si la checklist no está con el nombre nuevo (se borró o se volvió a renombrar)
+    if (r.de === r.a || guardados[r.de] || !guardados[r.a]) { borrarDelAlmacen(CLAVE_RENOMBRE_PENDIENTE); return; }
+    await escribirEnCalendario(lista => enlazarRenombre(lista, r.de, r.a));
+    borrarDelAlmacen(CLAVE_RENOMBRE_PENDIENTE);
+  }, [escribirEnCalendario]);
+  const volcarRenombreRef = React.useRef(volcarRenombrePendiente);
+  volcarRenombreRef.current = volcarRenombrePendiente;
   const temporizadorRenombreRef = React.useRef(null);
   useEffect(() => {
     renombreEnCalendarioRef.current = (de, a) => {
-      const previo = renombrePendienteRef.current;
-      renombrePendienteRef.current = { de: previo ? previo.de : de, a };
+      const previo = leerJSON(CLAVE_RENOMBRE_PENDIENTE, null);
+      guardarJSON(CLAVE_RENOMBRE_PENDIENTE, { de: previo && previo.de ? previo.de : de, a });
       clearTimeout(temporizadorRenombreRef.current);
       temporizadorRenombreRef.current = setTimeout(() => {
-        const r = renombrePendienteRef.current;
-        renombrePendienteRef.current = null;
-        if (!r || r.de === r.a || !nubeActiva() || !haySesionEquipo) return;
-        escribirEnCalendario(lista => enlazarRenombre(lista, r.de, r.a))
-          .catch(() => { /* sin conexión o sin calendario: queda con el nombre de antes */ });
+        if (!nubeActiva() || !haySesionEquipo) return;
+        volcarRenombreRef.current().catch(() => { /* sin conexión: queda guardado y se repite al volver */ });
       }, 4000);
     };
-  }, [escribirEnCalendario, haySesionEquipo]);
+  }, [haySesionEquipo]);
+  useEffect(() => {
+    if (!nubeActiva() || !haySesionEquipo) return;
+    const repetir = () => { if (navigator.onLine && leerJSON(CLAVE_RENOMBRE_PENDIENTE, null)) volcarRenombreRef.current().catch(() => {}); };
+    window.addEventListener("online", repetir);
+    const cada = setInterval(repetir, 60000);
+    return () => { window.removeEventListener("online", repetir); clearInterval(cada); };
+  }, [haySesionEquipo]);
 
   // Mismo patrón que factoresBebida (justo debajo): esta pantalla SÍ necesita estado de
   // ratios de verdad, y no solo leerRatios() al vuelo, porque el panel de "gente por
@@ -2709,7 +2744,14 @@ export default function App({ onCerrarSesion } = {}) {
         if (!cs || !vivo) return;
         const cal = await cargarCalendarioNube(cs.codigo);
         if (!cal || !vivo) return;
-        const apuntes = saneaLista(cal.apuntes);
+        let apuntes = saneaLista(cal.apuntes);
+        // Un renombrado de la checklist que no llegó a subir: se cuenta como ya hecho para
+        // que el enlace viejo no se tome por roto y se cree una checklist en blanco
+        const pendiente = leerJSON(CLAVE_RENOMBRE_PENDIENTE, null);
+        if (pendiente && pendiente.de && pendiente.a && !(eventosGuardadosRef.current || {})[pendiente.de] && (eventosGuardadosRef.current || {})[pendiente.a]) {
+          apuntes = enlazarRenombre(apuntes, pendiente.de, pendiente.a);
+          volcarRenombreRef.current().catch(() => { /* se repite solo */ });
+        }
         setApuntesCalendario(apuntes);
         setCalendarioLeido(true);
         setCodigoCalendario(cs.codigo);
