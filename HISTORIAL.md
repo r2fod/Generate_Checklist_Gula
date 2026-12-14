@@ -10,6 +10,8 @@ Una entrada nueva va **arriba de "Lo hecho"**, corta y con el porqué.
 
 ## Lo hecho
 
+- **Abrir el formulario sin pegar el enlace**: en Compartir, junto a "Formulario del evento", salen "Abrir el formulario" (pestaña nueva con su `?enviar=` ya puesto) y "Copiar enlace del formulario", solo con el enlace creado. Antes había que entrar al modal de la oficina. Probado en el e2e (escenario 4). El iPhone con icono en pantalla de inicio sigue con almacén vacío: ahí vale el enlace con código.
+
 - **Prueba extremo a extremo (`npm run test:e2e`)**: la app real, compilada con `--mode prueba` (`dist-prueba`, ignorada por git; los ganchos `__gulaConexionDePrueba`/`__gulaSesionDePrueba` solo existen en ese modo, verificado que `dist` no los lleva), en dos navegadores con el Firestore simulado compartido. Cubre el cableado de App.jsx del renombrado: calendario→checklist con dos móviles, checklist→calendario tecleando, y cierre antes del enlace sin checklist duplicada (19 comprobaciones). No prueba latencia/cortes reales ni reglas reales. Corre en el barrido de CI.
 
 - **Renombrado, 3ª vuelta**: calendario→checklist mueve el contenido que hay en la NUBE (`cargarEventoArchivoNube`), no la foto local: otro móvil que ya renombró y siguió editando no se pisa con contenido viejo; si el origen ya no está o el nombre nuevo ya existe, no hace nada. `escribirEnCalendario` solo se salta la escritura si el documento ya existe (no impide crearlo). Límite que queda: entre que un móvil sube el archivo y el enlace del calendario hay unos segundos en los que otro móvil que ARRANCA puede ver el enlace viejo y crear una checklist en blanco (el formulario la oculta como repetida, `blancaConGemela`).

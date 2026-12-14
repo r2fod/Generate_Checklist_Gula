@@ -8,7 +8,7 @@ import {
   ChevronUp, ChevronDown, Tag, Pencil, Undo2, RotateCcw,
   AlertTriangle, ArrowRight, Bell, Copy, Search, SlidersHorizontal,
   Moon, Sun, Download, Upload, Eye,
-  MapPin,
+  MapPin, ExternalLink,
 } from "lucide-react";
 import { cambioDelEventoAbierto } from "./sincronizacion-eventos.js";
 import { hoyISO, aISO, enDiasISO } from "./fecha.js";
@@ -4004,6 +4004,18 @@ export default function App({ onCerrarSesion } = {}) {
                           <ClipboardCheck size={15} /> Formulario del evento
                           {enviosPendientes.length > 0 && <span className="menu-badge">{enviosPendientes.length}</span>}
                         </button>
+                        {/* Sin pasar por el modal: abrir el formulario con su código ya puesto
+                            o copiar el enlace para mandarlo, que es lo que se hace a diario. */}
+                        {enlaceFormulario && (
+                          <>
+                            <button onClick={() => { setMenuCompartir(false); window.open(enlaceFormulario, "_blank", "noopener"); }}>
+                              <ExternalLink size={15} /> Abrir el formulario
+                            </button>
+                            <button onClick={() => { setMenuCompartir(false); handleCopiarEnlaceFormulario(); }}>
+                              <Link2 size={15} /> Copiar enlace del formulario
+                            </button>
+                          </>
+                        )}
                       </>
                     )}
                   </div>

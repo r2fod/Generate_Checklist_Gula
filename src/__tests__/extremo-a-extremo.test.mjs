@@ -178,6 +178,25 @@ try {
   ok(!enNube().includes("Fiesta P") && enNube().filter(n => /^Fiesta/.test(n)).join() === "Fiesta Q",
     "y NO se ha creado una checklist en blanco 'Fiesta P' por el enlace roto (el duplicado que se quería evitar)");
   await D.context.close();
+
+  // ═══ 4. Abrir el formulario sin pasar por el modal ═══
+  console.log("\n══ Compartir → Abrir el formulario / Copiar enlace ══");
+  await N.guardarConfigFormulario({ codigo: "CODIGO1", avisos: [] });
+  const E = await movil("E");
+  await E.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://localhost:${PUERTO}` });
+  const pe = await E.abrir();
+  const menu = pe.locator(".compartir-menu-wrap > .btn").first();
+  await menu.waitFor({ timeout: 30000 });
+  await menu.click();
+  const abrir = pe.locator(".compartir-menu button", { hasText: "Abrir el formulario" });
+  ok(await hasta(async () => (await abrir.count()) === 1, 20000), "con el enlace creado, Compartir ofrece 'Abrir el formulario'");
+  const [nueva] = await Promise.all([E.context.waitForEvent("page"), abrir.first().click()]);
+  ok(/\/formulario\/\?enviar=CODIGO1/.test(nueva.url()), `lo abre en pestaña nueva con su código (${nueva.url().replace(/^.*\/formulario/, "/formulario")})`);
+  await nueva.close();
+  await menu.click();
+  await pe.locator(".compartir-menu button", { hasText: "Copiar enlace del formulario" }).first().click();
+  ok(/\/formulario\/\?enviar=CODIGO1$/.test(await pe.evaluate(() => navigator.clipboard.readText())), "y 'Copiar enlace' deja el enlace con código en el portapapeles");
+  await E.context.close();
 } finally {
   await browser.close(); srv.kill();
 }
