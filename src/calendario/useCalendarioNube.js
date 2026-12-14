@@ -12,7 +12,7 @@
 //   · ?cal=…      — enlace editable: el calendario de verdad, sin cuenta.
 //   · ?ver=…      — enlace de mirar: una copia. No se escribe nunca desde aquí.
 import { useEffect, useRef, useState } from "react";
-import { saneaLista, saneaEquipo, mismaLista } from "./apuntes.js";
+import { saneaLista, saneaEquipo, mismaLista, recordarTitulosAnteriores } from "./apuntes.js";
 import { MODOS } from "./enlace.js";
 import { nubeActiva, resolverCalendario, cargarCalendarioNube, guardarCalendarioNube, suscribirCalendarioNube } from "../nube.js";
 import { ponRatios, leerRatios, ratiosCambiados } from "../personal.js";
@@ -96,7 +96,9 @@ export default function useCalendarioNube(enlace = null) {
   // el equipo no suba una foto vieja de los apuntes, ni al revés.
   const escribir = (siguienteApuntes, siguienteEquipo) => {
     if (soloVer || !donde.current.codigo) return Promise.resolve();
-    const apuntesLimpios = saneaLista(siguienteApuntes);
+    // Si cambia el título de un apunte se apunta el viejo: es lo que hace que su checklist
+    // enlazada cambie también de nombre (ver renombresPendientes en apuntes.js)
+    const apuntesLimpios = saneaLista(recordarTitulosAnteriores(apuntes, siguienteApuntes));
     const equipoLimpio = saneaEquipo(siguienteEquipo);
     setApuntes(apuntesLimpios);      // se pinta ya, sin esperar a la nube
     setEquipo(equipoLimpio);

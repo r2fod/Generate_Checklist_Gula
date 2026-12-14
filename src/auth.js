@@ -40,6 +40,11 @@ export async function cerrarSesion() {
 // Avisa (cb) con el usuario actual (o null si no hay sesión) al arrancar y en cada
 // cambio de sesión. Devuelve una función para cancelar la suscripción.
 export function observarSesion(cb) {
+  // Solo en la compilación de prueba: una sesión de equipo falsa, sin pasar por Firebase
+  if (import.meta.env?.MODE === "prueba" && typeof window !== "undefined" && window.__gulaSesionDePrueba) {
+    cb(window.__gulaSesionDePrueba);
+    return () => {};
+  }
   let unsub = () => {};
   let cancelado = false;
   (async () => {
