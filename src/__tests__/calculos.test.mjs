@@ -22,7 +22,7 @@ import {
 import { sanearEstado, CAMPOS_VIGILADOS, cambiosDeCantidad } from "../estado.js";
 import { queAvisoToca, yaEsApp, estaSilenciado, DIAS_SILENCIO } from "../formulario/instalar.js";
 import { codigoDeTexto, direccionConCodigo, leerGuardado, guardar } from "../formulario/codigo.js";
-import { saneaEquipo, personaDeTexto, disponiblesEn, saneaLista, mezclaApuntes, choques, estadoDesdeApunte, apuntesPorPromover, checklistsPorCrear, numeraRepetidos, aVistaProxima, idDeApunte, idLibre, recordarTitulosAnteriores, renombresPendientes, enlazarRenombre, destinoActual } from "../calendario/apuntes.js";
+import { saneaEquipo, personaDeTexto, disponiblesEn, saneaLista, mezclaApuntes, choques, estadoDesdeApunte, apuntesPorPromover, checklistsPorCrear, numeraRepetidos, aVistaProxima, idDeApunte, idLibre, recordarTitulosAnteriores, renombresPendientes, renombrarEnArchivo, enlazarRenombre, destinoActual } from "../calendario/apuntes.js";
 import { sugerenciasDeLimpieza, grupoDeLista } from "../calendario/limpieza.js";
 import { filtrarMaterial } from "../busqueda-material.js";
 import assert from "node:assert/strict";
@@ -1133,6 +1133,21 @@ console.log("\n══ Cambiar el nombre se cambia en todos (apunte ↔ checklist
     "un envío dirigido al nombre viejo va a la checklist renombrada, no crea otra");
   ok(destinoActual("Boda X", { "Boda X": {} }, []) === "Boda X" && destinoActual("Nueva", {}, []) === "Nueva",
     "y si el nombre existe, o no era de nadie, se queda como está");
+  // Fallos cazados al revisar el cambio
+  const conB = recordarTitulosAnteriores([ap({ evento: "Boda X" })], [ap({ evento: "Boda X" }), ap({ id: "otro", titulo: "Boda Z", evento: "Boda X" })]);
+  ok(!conB.find(a => a.id === "otro").titulosAnteriores,
+    "BUG evitado: un apunte NUEVO que comparte checklist con otro no hereda su título como anterior (se llevaría la checklist)");
+  const cambiaDeId = recordarTitulosAnteriores([ap({ evento: "Boda X" })], [ap({ id: "2027-05-01_boda-y", titulo: "Boda Y", evento: "Boda X" })]);
+  ok(cambiaDeId[0].titulosAnteriores?.join() === "Boda X", "pero si el apunte cambia de id al renombrarlo (otro título) se reconoce por su checklist");
+  const dosConPista = [ap({ id: "a", titulo: "Boda Y", evento: "Boda X", titulosAnteriores: ["Boda X"] }), ap({ id: "b", titulo: "Boda W", evento: "Boda X", titulosAnteriores: ["Boda X"] })];
+  ok(renombresPendientes(dosConPista, { "Boda X": {} }).length === 1, "BUG evitado: dos apuntes con pista sobre la misma checklist no la duplican con dos nombres");
+  const original = { "Boda X": { pax: 80, notas: "n" }, "Otra": {} };
+  const movido = renombrarEnArchivo(original, [{ de: "Boda X", a: "Boda Y" }]);
+  ok(movido["Boda Y"].pax === 80 && movido["Boda Y"].notas === "n" && movido["Boda Y"].nombreEvento === "Boda Y" && !("Boda X" in movido) && "Otra" in movido,
+    "renombrar mueve la checklist con TODO su contenido y deja las demás");
+  ok("Boda X" in original && !("Boda Y" in original), "y no modifica el archivo que recibe");
+  ok(Object.keys(renombrarEnArchivo({ "Boda X": {}, "Boda Y": { pax: 1 } }, [{ de: "Boda X", a: "Boda Y" }])).length === 2
+    && renombrarEnArchivo({ "Boda X": {}, "Boda Y": { pax: 1 } }, [{ de: "Boda X", a: "Boda Y" }])["Boda Y"].pax === 1, "y nunca pisa una que ya existe con el nombre nuevo");
   ok(saneaLista([ap({ titulosAnteriores: ["a", "a", " b ", "", 3, "c", "d", "e", "f"] })])[0].titulosAnteriores.join() === "b,c,d,e,f",
     "solo se guardan los últimos 5 títulos anteriores, sin repetir ni vacíos");
 }

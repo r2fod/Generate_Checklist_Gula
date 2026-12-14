@@ -172,7 +172,13 @@ function titulosAnterioresDe(lista) {
 export function recordarTitulosAnteriores(antes, despues) {
   if (!Array.isArray(antes) || !Array.isArray(despues)) return despues;
   const porId = new Map(antes.filter(Boolean).map(a => [a.id, a]));
-  const porEvento = new Map(antes.filter(a => a && a.evento).map(a => [a.evento, a]));
+  // Casar por la checklist enlazada solo sirve cuando el apunte CAMBIÓ de id (fecha o título
+  // nuevos): el de antes ya no está y es el único que la nombraba. Si no, un apunte nuevo que
+  // comparte checklist con otro heredaría su título como "anterior" y se la llevaría.
+  const idsDespues = new Set(despues.filter(Boolean).map(a => a.id));
+  const cuantosPorEvento = new Map();
+  antes.forEach(a => { if (a && a.evento) cuantosPorEvento.set(a.evento, (cuantosPorEvento.get(a.evento) || 0) + 1); });
+  const porEvento = new Map(antes.filter(a => a && a.evento && cuantosPorEvento.get(a.evento) === 1 && !idsDespues.has(a.id)).map(a => [a.evento, a]));
   let hayCambio = false;
   const resultado = despues.map(a => {
     if (!a) return a;
@@ -193,15 +199,31 @@ export function recordarTitulosAnteriores(antes, despues) {
 export function renombresPendientes(apuntes, archivo = {}) {
   const hay = (k) => Object.prototype.hasOwnProperty.call(archivo, k);
   const ocupados = new Set();
+  const origenes = new Set();
   const salida = [];
   for (const a of apuntes || []) {
     if (!a || !a.evento || !a.titulo || a.evento === a.titulo) continue;
-    if (!hay(a.evento) || hay(a.titulo) || ocupados.has(a.titulo)) continue;
+    // Dos apuntes con pista sobre la MISMA checklist: solo el primero la renombra, si no se
+    // duplicaría con dos nombres
+    if (!hay(a.evento) || hay(a.titulo) || ocupados.has(a.titulo) || origenes.has(a.evento)) continue;
     if (!titulosAnterioresDe(a.titulosAnteriores).includes(a.evento)) continue;
     ocupados.add(a.titulo);
+    origenes.add(a.evento);
     salida.push({ id: a.id, de: a.evento, a: a.titulo });
   }
   return salida;
+}
+
+// El archivo con esas checklists movidas a su nombre nuevo, con todo lo que llevan dentro.
+// Pura: devuelve otro objeto y no toca el que recibe.
+export function renombrarEnArchivo(archivo, renombres) {
+  const siguiente = { ...archivo };
+  for (const { de, a } of renombres || []) {
+    if (!Object.prototype.hasOwnProperty.call(siguiente, de) || Object.prototype.hasOwnProperty.call(siguiente, a)) continue;
+    siguiente[a] = { ...siguiente[de], nombreEvento: a };
+    delete siguiente[de];
+  }
+  return siguiente;
 }
 
 // Pone en los apuntes el nombre nuevo de la checklist (el enlace). Y si el apunte aún se

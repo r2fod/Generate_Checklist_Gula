@@ -115,7 +115,7 @@ import { marcarActualizando, confirmaSiActualizado } from "./asistente/actualiza
 // aquí) porque es lo que sabe el CALENDARIO: qué apuntes se acercan, cuáles ya tienen
 // checklist y qué campos suyos valen para arrancarla. Se importa suelto —no desde
 // EnChecklist— para que no arrastre el calendario entero al bundle de la checklist.
-import { checklistsPorCrear, saneaLista, saneaEquipo, mismaLista, recordarTitulosAnteriores, renombresPendientes, enlazarRenombre, destinoActual } from "./calendario/apuntes.js";
+import { checklistsPorCrear, saneaLista, saneaEquipo, mismaLista, recordarTitulosAnteriores, renombresPendientes, renombrarEnArchivo, enlazarRenombre, destinoActual } from "./calendario/apuntes.js";
 import { eventoParecido, repetidosDe } from "./repetidos.js";
 
 // Qué evento pide abrir la dirección, si es que pide alguno. Es como el calendario (que
@@ -2369,7 +2369,7 @@ export default function App({ onCerrarSesion } = {}) {
     const cal = await cargarCalendarioNube(cs.codigo);
     const antes = saneaLista(cal ? cal.apuntes : apuntesCalendario);
     const despues = saneaLista(recordarTitulosAnteriores(antes, cambia(antes)));
-    if (mismaLista(antes, despues)) return;
+    if (mismaLista(antes, despues)) { setApuntesCalendario(previos => (mismaLista(previos, antes) ? previos : antes)); return; }
     await guardarCalendarioNube(cs.codigo, despues, saneaEquipo(cal ? cal.equipo : []), (cal && cal.ver) || cs.ver);
     setApuntesCalendario(despues);
   }, [apuntesCalendario]);
@@ -2398,10 +2398,8 @@ export default function App({ onCerrarSesion } = {}) {
     const guardados = eventosGuardadosRef.current || {};
     const pendientes = renombresPendientes(apuntesCalendario, guardados);
     if (!pendientes.length) return;
-    const siguiente = { ...guardados };
+    const siguiente = renombrarEnArchivo(guardados, pendientes);
     pendientes.forEach(({ de, a }) => {
-      delete siguiente[de];
-      siguiente[a] = { ...guardados[de], nombreEvento: a };
       // Si es la que tienes abierta, se renombra también la pantalla: si no, el autoguardado
       // la volvería a escribir con el nombre viejo
       if (eventoActivoRef.current === de) { marcarEventoActivo(a); setNombreEvento(a); }
