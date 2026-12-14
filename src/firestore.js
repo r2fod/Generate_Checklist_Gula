@@ -37,6 +37,12 @@ export function ponConexionDePruebas(conexion) {
 // import() dinámico: son 542 kB y no tienen por qué caer en el arranque de nadie.
 export function getDb() {
   if (conexionDePruebas) return Promise.resolve(conexionDePruebas);
+  // Solo en la compilación de prueba (`vite build --mode prueba`, ver extremo-a-extremo.test.mjs):
+  // el navegador de la prueba pone aquí una conexión simulada y compartida entre dos "móviles".
+  // En la compilación que se publica esta condición es falsa y el bloque desaparece.
+  if (import.meta.env?.MODE === "prueba" && typeof window !== "undefined" && window.__gulaConexionDePrueba) {
+    return Promise.resolve(window.__gulaConexionDePrueba);
+  }
   if (!firebaseConfig) return null;
   if (!dbPromise) {
     dbPromise = (async () => {

@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test:e2e": "npm run build:prueba && node src/__tests__/extremo-a-extremo.test.mjs",
+    "build:prueba": "vite build --mode prueba --outDir dist-prueba --emptyOutDir",
     "lint": "oxlint",
     "preview": "vite preview",
     "worker:build": "rolldown worker/index.js -o worker/pegar.js -f esm --platform neutral",

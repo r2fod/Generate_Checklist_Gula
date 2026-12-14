@@ -225,6 +225,9 @@ sigue sirviendo la versión vieja cacheada del origen para siempre, y ni reinsta
 acceso directo lo arregla (esa caché vive en el origen, no en el icono del sistema
 operativo).
 
+## Prueba extremo a extremo
+`npm run test:e2e` (~1 min): app real en `dist-prueba` (`build:prueba`, modo `prueba`) con dos navegadores contra el Firestore simulado compartido (`extremo-a-extremo.test.mjs`). Úsala al tocar sincronización/renombrado de App.jsx. No sustituye a `reglas:emulador` ni mide red real.
+
 ## Rendimiento: medido ANTES de tocar
 
 `npm run medir` (`pruebas/medir.mjs`). Cuenta pura del calendario con 250 apuntes:
