@@ -312,6 +312,21 @@ export function crearColaArchivo(avisarFallo, avisarCompletado) {
   };
 }
 
+// Un solo evento del archivo, leído de la nube: el estado, null si no existe, undefined si no
+// se pudo leer (sin nube o sin conexión). Lo usa el renombrado: moverlo con la foto local
+// —que puede ir por detrás de otro móvil— subiría contenido viejo encima del nuevo.
+export async function cargarEventoArchivoNube(nombre) {
+  const conexion = await getDb();
+  if (!conexion) return undefined;
+  const { db, fs } = conexion;
+  try {
+    const snap = await fs.getDoc(fs.doc(db, COL_ARCHIVO, idDeNombreEvento(nombre)));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return d && d.estado ? JSON.parse(d.estado) : null;
+  } catch (e) { return undefined; }
+}
+
 // Lee el archivo entero. Devuelve { mapa, actualizado } igual que el índice viejo,
 // para que quien lo use no note la diferencia.
 export async function cargarArchivoNube() {

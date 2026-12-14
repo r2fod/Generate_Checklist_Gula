@@ -2409,6 +2409,12 @@ console.log('\n══ Renombrar con varios móviles a la vez ══');
   ok(enlA[0].evento === 'Boda Y' && enlB === enlA, 'enlazar dos veces es lo mismo que una (no hay bucle ni segundo cambio)');
   ok(renombresPendientes(enlA, final1).length === 0, 'y con el enlace puesto no queda nada por renombrar');
 
+  // Un móvil con la foto VIEJA (aún con 'Boda X') comprueba la nube antes de mover: ya no está, así que no sube nada
+  const enNubeX = await N.cargarEventoArchivoNube('Boda X');
+  const enNubeY = await N.cargarEventoArchivoNube('Boda Y');
+  ok(enNubeX === null && enNubeY && enNubeY.pax === 90, 'la lectura puntual de la nube dice que "Boda X" ya no está y "Boda Y" sí, con su contenido (la foto vieja no se sube encima)');
+  ok(await N.cargarEventoArchivoNube('Nunca existió') === null, 'y un evento que no existe se lee como null, no como error');
+
   // Un tercer móvil que editaba la checklist con el nombre viejo: solo reescribe la suya, no resucita nada si ya no está
   const tercero = { ...final1, Otra: { ...final1['Otra'], pax: 12 } };
   await N.sincronizarArchivoNube(final1, tercero);

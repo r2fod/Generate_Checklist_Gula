@@ -28,7 +28,7 @@ import {
 import {
   nubeActiva, nuevoIdEvento, guardarEventoNube, borrarEventoNube, suscribirEventoNube,
   cargarIndiceEventosNube,
-  sincronizarArchivoNube, cargarArchivoNube, suscribirArchivoNube, crearColaArchivo,
+  sincronizarArchivoNube, cargarArchivoNube, cargarEventoArchivoNube, suscribirArchivoNube, crearColaArchivo,
   leerConfigFormulario, guardarConfigFormulario,
   resolverCalendario, cargarCalendarioNube, guardarCalendarioNube, suscribirCalendarioNube,
   cargarPreciosNube, guardarPreciosNube, suscribirPreciosNube,
@@ -2371,7 +2371,7 @@ export default function App({ onCerrarSesion } = {}) {
     const cal = await cargarCalendarioNube(cs.codigo);
     const antes = saneaLista(cal ? cal.apuntes : apuntesCalendario);
     const despues = saneaLista(recordarTitulosAnteriores(antes, cambia(antes)));
-    if (mismaLista(antes, despues)) { setApuntesCalendario(previos => (mismaLista(previos, antes) ? previos : antes)); return; }
+    if (cal && mismaLista(antes, despues)) { setApuntesCalendario(previos => (mismaLista(previos, antes) ? previos : antes)); return; }
     await guardarCalendarioNube(cs.codigo, despues, saneaEquipo(cal ? cal.equipo : []), (cal && cal.ver) || cs.ver);
     setApuntesCalendario(despues);
   }, [apuntesCalendario]);
@@ -2407,14 +2407,37 @@ export default function App({ onCerrarSesion } = {}) {
   useEffect(() => {
     if (!nubeActiva() || !haySesionEquipo || !archivoListo || !calendarioLeido) return;
     if (!renombresPendientes(apuntesCalendario, eventosGuardadosRef.current || {}).length) return;
-    const t = setTimeout(() => {
-      const guardados = eventosGuardadosRef.current || {};
+    const t = setTimeout(async () => {
       // Si la abierta es una de estas y quien teclea ya la ha cambiado a otro nombre, no se
       // le cambia el campo debajo de las manos: se deja para la próxima
-      const pendientes = renombresPendientes(apuntesCalendarioRef.current, guardados)
+      const candidatos = renombresPendientes(apuntesCalendarioRef.current, eventosGuardadosRef.current || {})
         .filter(({ de }) => eventoActivoRef.current !== de || (nombreEventoRef.current || "").trim() === de);
-      if (!pendientes.length) return;
-      guardarEventos(renombrarEnArchivo(guardados, pendientes));
+      if (!candidatos.length) return;
+      // Se mueve el contenido que hay en la NUBE, no la foto de este móvil: otro móvil puede
+      // haber renombrado ya y seguido editando, y la foto local iría por detrás. Si no está
+      // (ya la movieron), si el nombre nuevo ya existe o no se puede leer, se deja: al ser
+      // por estado, se vuelve a intentar solo cuando cambie algo.
+      const desdeNube = {};
+      const pendientes = [];
+      try {
+        for (const r of candidatos) {
+          const [enNube, destino] = await Promise.all([cargarEventoArchivoNube(r.de), cargarEventoArchivoNube(r.a)]);
+          if (!enNube || destino !== null) continue;
+          desdeNube[r.de] = enNube;
+          pendientes.push(r);
+        }
+      } catch (e) { return; }
+      // El archivo local pudo cambiar durante la lectura: se parte de lo que hay AHORA
+      const ahora = eventosGuardadosRef.current || {};
+      const aMover = pendientes.filter(r => !ahora[r.a]);
+      if (!aMover.length) return;
+      const base = { ...ahora };
+      // La que está abierta en pantalla se queda con lo suyo (es lo último que hay); el resto
+      // se mueve con el contenido de la nube
+      aMover.forEach(r => { if (eventoActivoRef.current !== r.de || !base[r.de]) base[r.de] = desdeNube[r.de]; });
+      guardarEventos(renombrarEnArchivo(base, aMover));
+      pendientes.length = 0;
+      pendientes.push(...aMover);
       pendientes.forEach(({ de, a }) => {
         // Si es la que tienes abierta, se renombra también la pantalla: si no, el
         // autoguardado la volvería a escribir con el nombre viejo
