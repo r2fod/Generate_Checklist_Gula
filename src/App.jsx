@@ -115,7 +115,7 @@ import { marcarActualizando, confirmaSiActualizado } from "./asistente/actualiza
 // aquí) porque es lo que sabe el CALENDARIO: qué apuntes se acercan, cuáles ya tienen
 // checklist y qué campos suyos valen para arrancarla. Se importa suelto —no desde
 // EnChecklist— para que no arrastre el calendario entero al bundle de la checklist.
-import { checklistsPorCrear, saneaLista, saneaEquipo, mismaLista } from "./calendario/apuntes.js";
+import { checklistsPorCrear, saneaLista, saneaEquipo, mismaLista, recordarTitulosAnteriores, renombresPendientes, enlazarRenombre, destinoActual } from "./calendario/apuntes.js";
 import { eventoParecido, repetidosDe } from "./repetidos.js";
 
 // Qué evento pide abrir la dirección, si es que pide alguno. Es como el calendario (que
@@ -1843,6 +1843,9 @@ export default function App({ onCerrarSesion } = {}) {
   //   · Escribir el nombre a trozos ("Boda", "Boda Ana", "Boda Ana y Luis") no puede
   //     dejar tres eventos: si el activo se renombra, se MUEVE en vez de duplicarse.
   //   · El primer guardado espera 3 segundos, para no crear nada mientras se escribe.
+  // Lo rellena el efecto de "cambiar el nombre se cambia en todos" (más abajo), que necesita
+  // escribirEnCalendario y no se puede nombrar aquí antes de declararlo
+  const renombreEnCalendarioRef = React.useRef(null);
   useEffect(() => {
     const nombre = (nombreEvento || "").trim();
     if (!nombre) { setNombreOcupado(false); return; }
@@ -1865,7 +1868,12 @@ export default function App({ onCerrarSesion } = {}) {
         if (nombre !== activoAhora && prev[nombre]) return prev; // se ocupó mientras tanto
         const actualizado = { ...prev };
         // Renombrar el evento activo lo mueve, no lo duplica
-        if (activoAhora && activoAhora !== nombre && actualizado[activoAhora]) delete actualizado[activoAhora];
+        if (activoAhora && activoAhora !== nombre && actualizado[activoAhora]) {
+          delete actualizado[activoAhora];
+          // Y su apunte del calendario se entera: si no, quedaba con el nombre viejo y la
+          // app lo daba por enlace roto y creaba otra checklist en blanco
+          renombreEnCalendarioRef.current?.(activoAhora, nombre);
+        }
         const estadoActual = getEstadoActual();
         const tieneFoto = estadoActual.valoresCalculados && Object.keys(estadoActual.valoresCalculados).length > 0;
         const fotoAuto = tieneFoto ? estadoActual.valoresCalculados : construirFotoCalculados();
@@ -2155,8 +2163,10 @@ export default function App({ onCerrarSesion } = {}) {
   // detrás en un evento que no estás mirando: lo que llega de fuera se revisa.
   const handleAplicarEnvio = (envio) => {
     const cambios = aRespuestasDeLaApp(envio.respuestas || {});
-    const destinoPedido = envio.eventoDestino || cambios.nombreEvento || "";
     const guardados = eventosGuardadosRef.current || {};
+    // Un envío hecho ANTES de renombrar el evento apunta al nombre viejo: sin esto crearía otra
+    // checklist con él (ver destinoActual en apuntes.js)
+    const destinoPedido = destinoActual(envio.eventoDestino || cambios.nombreEvento || "", guardados, apuntesCalendario);
     // Pone el envío en el evento `destino` (o lo crea, si no está en el archivo) y lo abre
     const aplicar = async (destino) => {
       const existe = !!(destino && guardados[destino]);
@@ -2358,7 +2368,8 @@ export default function App({ onCerrarSesion } = {}) {
     if (!cs) throw new Error("No hay calendario del equipo todavía.");
     const cal = await cargarCalendarioNube(cs.codigo);
     const antes = saneaLista(cal ? cal.apuntes : apuntesCalendario);
-    const despues = saneaLista(cambia(antes));
+    const despues = saneaLista(recordarTitulosAnteriores(antes, cambia(antes)));
+    if (mismaLista(antes, despues)) return;
     await guardarCalendarioNube(cs.codigo, despues, saneaEquipo(cal ? cal.equipo : []), (cal && cal.ver) || cs.ver);
     setApuntesCalendario(despues);
   }, [apuntesCalendario]);
@@ -2374,6 +2385,51 @@ export default function App({ onCerrarSesion } = {}) {
     escribirEnCalendario(lista => lista.filter(a => a.id !== id))
       .catch(() => { /* sin conexión */ });
   }, [escribirEnCalendario]);
+
+  // ─── CAMBIAR EL NOMBRE SE CAMBIA EN TODOS ───────────────────────────────────
+  // Calendario → checklist: si un apunte cambió de título (guarda el anterior en
+  // titulosAnteriores) y su checklist sigue con el nombre viejo, se renombra con todo lo que
+  // lleva dentro y el apunte pasa a apuntar al nombre nuevo. Se decide por el ESTADO, no por
+  // "lo que acaba de cambiar", así también llega aunque el cambio se hiciera con esta app
+  // cerrada. Nunca pisa otra checklist (renombresPendientes) ni toca un nombre puesto a
+  // propósito distinto del título.
+  useEffect(() => {
+    if (!nubeActiva() || !haySesionEquipo || !archivoListo || !calendarioLeido) return;
+    const guardados = eventosGuardadosRef.current || {};
+    const pendientes = renombresPendientes(apuntesCalendario, guardados);
+    if (!pendientes.length) return;
+    const siguiente = { ...guardados };
+    pendientes.forEach(({ de, a }) => {
+      delete siguiente[de];
+      siguiente[a] = { ...guardados[de], nombreEvento: a };
+      // Si es la que tienes abierta, se renombra también la pantalla: si no, el autoguardado
+      // la volvería a escribir con el nombre viejo
+      if (eventoActivoRef.current === de) { marcarEventoActivo(a); setNombreEvento(a); }
+    });
+    guardarEventos(siguiente);
+    escribirEnCalendario(lista => pendientes.reduce((l, r) => enlazarRenombre(l, r.de, r.a), lista))
+      .catch(() => { /* sin conexión: ya está renombrada, el enlace se pone en el siguiente cambio */ });
+  }, [apuntesCalendario, eventosGuardados, archivoListo, calendarioLeido, haySesionEquipo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Checklist → calendario: al renombrar la checklist, su apunte pasa a llamarse igual y a
+  // apuntarle. Con retardo y juntando los cambios seguidos: el nombre se escribe a trozos
+  // ("Boda", "Boda Ana"...) y cada trozo no debe llegar al calendario del equipo.
+  const renombrePendienteRef = React.useRef(null);
+  const temporizadorRenombreRef = React.useRef(null);
+  useEffect(() => {
+    renombreEnCalendarioRef.current = (de, a) => {
+      const previo = renombrePendienteRef.current;
+      renombrePendienteRef.current = { de: previo ? previo.de : de, a };
+      clearTimeout(temporizadorRenombreRef.current);
+      temporizadorRenombreRef.current = setTimeout(() => {
+        const r = renombrePendienteRef.current;
+        renombrePendienteRef.current = null;
+        if (!r || r.de === r.a || !nubeActiva() || !haySesionEquipo) return;
+        escribirEnCalendario(lista => enlazarRenombre(lista, r.de, r.a))
+          .catch(() => { /* sin conexión o sin calendario: queda con el nombre de antes */ });
+      }, 4000);
+    };
+  }, [escribirEnCalendario, haySesionEquipo]);
 
   // Mismo patrón que factoresBebida (justo debajo): esta pantalla SÍ necesita estado de
   // ratios de verdad, y no solo leerRatios() al vuelo, porque el panel de "gente por

@@ -106,6 +106,10 @@ export function saneaApunte(bruto) {
   // El nombre del evento de la app que salió de este apunte. Es lo que impide que se
   // vuelva a crear una y otra vez cada vez que se abre el calendario.
   if (typeof bruto.evento === "string" && bruto.evento.trim()) limpio.evento = bruto.evento.trim();
+  // Los títulos que tuvo antes de un cambio de nombre (ver recordarTitulosAnteriores). Es la
+  // pista que permite a la checklist enlazada saber que el nombre cambió y no que es otra.
+  const anteriores = titulosAnterioresDe(bruto.titulosAnteriores);
+  if (anteriores.length) limpio.titulosAnteriores = anteriores;
   // Quién va a este evento, con su rol, su horario y lo que se le paga. Es el mismo
   // bloque que la hoja de costes llama "HORARIO PERSONAL EN EVENTO". Solo se guarda si
   // hay alguien: un array vacío en cada uno de los sesenta apuntes es peso muerto.
@@ -142,6 +146,88 @@ export function idLibre(fecha, titulo, apuntes = []) {
   let n = 2;
   while (!libre(`${base}-${n}`)) n++;
   return `${base}-${n}`;
+}
+
+// ─── CAMBIAR EL NOMBRE SE CAMBIA EN TODOS ─────────────────────────────────────
+// El título de un apunte y el nombre de su checklist son la misma cosa para el equipo, pero
+// vivían en dos sitios: renombrar uno dejaba el otro con el nombre viejo, y la app, al ver
+// el enlace roto, creaba otra checklist en blanco (un duplicado). La pista que lo evita
+// es `titulosAnteriores`: al cambiar el título de un apunte se apunta el viejo. Con eso la
+// checklist sabe que su nombre es el de ANTES del cambio y no uno puesto a propósito.
+const MAX_TITULOS_ANTERIORES = 5;
+
+function titulosAnterioresDe(lista) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = [];
+  for (const t of lista) {
+    const limpio = typeof t === "string" ? t.trim() : "";
+    if (limpio && !vistos.includes(limpio)) vistos.push(limpio);
+  }
+  return vistos.slice(-MAX_TITULOS_ANTERIORES);
+}
+
+// Al escribir una lista nueva, apunta en cada apunte cuyo título ha cambiado el que tenía.
+// Casa con el apunte de antes por id y, si no, por la checklist enlazada (un cambio de
+// fecha o de título puede cambiar el id). Devuelve la lista tal cual si nada cambió.
+export function recordarTitulosAnteriores(antes, despues) {
+  if (!Array.isArray(antes) || !Array.isArray(despues)) return despues;
+  const porId = new Map(antes.filter(Boolean).map(a => [a.id, a]));
+  const porEvento = new Map(antes.filter(a => a && a.evento).map(a => [a.evento, a]));
+  let hayCambio = false;
+  const resultado = despues.map(a => {
+    if (!a) return a;
+    const previo = porId.get(a.id) || (a.evento ? porEvento.get(a.evento) : null);
+    const tituloViejo = previo && typeof previo.titulo === "string" ? previo.titulo.trim() : "";
+    const tituloNuevo = typeof a.titulo === "string" ? a.titulo.trim() : "";
+    if (!tituloViejo || !tituloNuevo || tituloViejo === tituloNuevo) return a;
+    hayCambio = true;
+    return { ...a, titulosAnteriores: titulosAnterioresDe([...(previo.titulosAnteriores || []), ...(a.titulosAnteriores || []), tituloViejo]) };
+  });
+  return hayCambio ? resultado : despues;
+}
+
+// Qué checklists hay que renombrar porque su apunte cambió de título: el apunte está
+// enlazado (evento), ese nombre estaba entre sus títulos anteriores, ya no es el actual, la
+// checklist existe y el nombre nuevo está libre. Si no hay pista, no se toca: un nombre
+// distinto puesto a propósito no es un cambio de título. Nunca pisa otra checklist.
+export function renombresPendientes(apuntes, archivo = {}) {
+  const hay = (k) => Object.prototype.hasOwnProperty.call(archivo, k);
+  const ocupados = new Set();
+  const salida = [];
+  for (const a of apuntes || []) {
+    if (!a || !a.evento || !a.titulo || a.evento === a.titulo) continue;
+    if (!hay(a.evento) || hay(a.titulo) || ocupados.has(a.titulo)) continue;
+    if (!titulosAnterioresDe(a.titulosAnteriores).includes(a.evento)) continue;
+    ocupados.add(a.titulo);
+    salida.push({ id: a.id, de: a.evento, a: a.titulo });
+  }
+  return salida;
+}
+
+// Pone en los apuntes el nombre nuevo de la checklist (el enlace). Y si el apunte aún se
+// llamaba como la checklist antes de renombrarla, también su título: así renombrar desde la
+// checklist llega al calendario. Si no hay nada que cambiar devuelve la misma lista.
+export function enlazarRenombre(apuntes, de, a) {
+  if (!Array.isArray(apuntes) || !de || !a || de === a) return apuntes;
+  let hayCambio = false;
+  const lista = apuntes.map(x => {
+    if (!x || x.evento !== de) return x;
+    hayCambio = true;
+    return { ...x, evento: a, titulo: x.titulo === de ? a : x.titulo };
+  });
+  return hayCambio ? recordarTitulosAnteriores(apuntes, lista) : apuntes;
+}
+
+// El nombre con el que hay que buscar una checklist: si lo que se pide ya no existe pero
+// era el título anterior de un apunte cuya checklist sigue ahí, es esa (un envío de la
+// oficina que se hizo antes del cambio de nombre no puede crear una checklist nueva con el
+// nombre viejo).
+export function destinoActual(nombre, archivo = {}, apuntes = []) {
+  if (!nombre || Object.prototype.hasOwnProperty.call(archivo, nombre)) return nombre;
+  const a = (apuntes || []).find(x => x && x.evento
+    && Object.prototype.hasOwnProperty.call(archivo, x.evento)
+    && titulosAnterioresDe(x.titulosAnteriores).includes(nombre));
+  return a ? a.evento : nombre;
 }
 
 // Une una lista traída de golpe (la hoja de pared, otro calendario) con la que ya
